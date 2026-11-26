@@ -1,6 +1,6 @@
 # Create an account from the sign-in screen (Nov 2026). Scott signs out of Joe's account on the same
 # device, makes his own, sets up Newcastle Futsal and invites the coach as admin. Nothing of Joe's comes
-# with him and Joe's data is untouched. Also: the solid strip under the iPhone status bar.
+# with him and Joe's data is untouched. Also: the header starts below the iOS fade in the home-screen app.
 import asyncio, re
 from playwright.async_api import async_playwright
 exec(open('staff.py').read().split('async def main')[0])
@@ -15,8 +15,8 @@ async def main():
         await pg.fill('#cE', 'joe@example.com'); await pg.fill('#cP', 'joe-pass-123'); await pg.click('#cIn'); await pg.wait_for_timeout(1500)
         await sync(pg); jid = srv.users['joe@example.com'][1]['id']
         joe_before = sorted(k for k, r in srv.items.items() if r['owner'] == jid)
-        st = await pg.evaluate("(() => { const s = getComputedStyle(document.body, '::before'); return [s.position, s.backgroundColor, s.content]; })()")
-        check('status-bar strip is fixed and navy', st[0] == 'fixed' and st[1] == 'rgb(14, 26, 51)', st)
+        sa = await pg.evaluate("[...document.styleSheets].flatMap(ss => { try { return [...ss.cssRules] } catch (e) { return [] } }).some(r => r.media && /standalone/.test(r.media.mediaText) && /#topbar\\.hdr/.test(r.cssText) && /26px/.test(r.cssText))")
+        check('home-screen app: header content starts below the iOS fade', sa)
         await pg.evaluate("import('./js/cloud.js').then(c => c.signOut())"); await pg.wait_for_timeout(600)
         await pg.click('#cNew'); await pg.wait_for_timeout(200)
         check('create-account form shows', await pg.locator('#gN').count() == 1 and await pg.locator('#cUp').count() == 1)

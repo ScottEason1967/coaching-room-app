@@ -712,6 +712,8 @@ html{scrollbar-gutter:stable;overflow-y:scroll}
 body.fsmode .content{z-index:auto}
 /* Standalone on a phone the status bar is see-through: the header's navy runs under it, and so does the sign-in screen's. */
 #gate::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t);background:#0E1A33;z-index:1}
-
-/* iPhone home-screen app: a solid strip under the status bar, so iOS never blurs page content into it */
-body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t);background:var(--hdr-top,#0E1A33);z-index:150;pointer-events:none}
+/* iPhone home-screen app: iOS fades the top of the screen a little below the status bar. Start the
+   header's badge, team name and buttons below that fade (only when opened from the home screen). */
+@media (display-mode:standalone){
+  #topbar.hdr{padding-top:calc(26px + var(--safe-t))}
+}
