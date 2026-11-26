@@ -12,10 +12,10 @@ def check(name, ok, extra=''):
     print(('ok   ' if ok else 'FAIL ') + name, extra)
     if not ok: fails.append(name)
 
-async def device(b):
+async def device(b, example=True):   # example: the Thornaby example data on a fresh device (tests only)
     ctx = await b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, service_workers='block')
     await ctx.expose_function('__srv', lambda op, p: srv.handle(op, p))
-    await ctx.route('**/js/config.js', lambda r: r.fulfill(content_type='text/javascript', body="export default {url:'https://example.supabase.co',anonKey:'test-anon'};"))
+    await ctx.route('**/js/config.js', lambda r: r.fulfill(content_type='text/javascript', body="export default {url:'https://example.supabase.co',anonKey:'test-anon',exampleData:%s};" % ('true' if example else 'false')))
     await ctx.route('**/vendor/supabase.js', lambda r: r.fulfill(content_type='text/javascript', body='/* blocked in test */'))
     await ctx.add_init_script(MOCK)
     pg = await ctx.new_page(); pg.errs = []

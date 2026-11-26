@@ -3,6 +3,7 @@
 // Saved to this browser straight away; cloud.js syncs dirty records.
 import { uid, today, addDays, clone } from './util.js';
 import { FORMATIONS } from './pitch.js';
+import { pack } from './sports/index.js';
 
 const KEY = 'coachingroom.v1';
 const SEED_TS = '2026-01-01T00:00:00.000Z';
@@ -58,12 +59,15 @@ export function flush() { clearTimeout(saveT); try { localStorage.setItem(KEY, J
 window.addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
-export function load() {
+// example: create the Thornaby example team on a device with nothing on it. Only when the app runs
+// without an account (one device) or the cloud settings ask for it (the tests). A real account never
+// gets it: a new coach starts by setting up their own team, and an existing one pulls theirs.
+export function load({ example = true } = {}) {
   try { const r = localStorage.getItem(KEY); if (r) db = JSON.parse(r); } catch (e) { console.error(e); }
   db.recs ||= {}; db.dirty ||= {}; db.meta ||= {}; db.pend ||= {};
   // First run with field-by-field merging: what is on this device now is the starting point,
   // so the next edit stamps only the fields it changes.
-  if (!db.meta.seeded) { seed(); db.meta.seeded = true; persist(); }
+  if (!db.meta.seeded) { if (example) seed(); db.meta.seeded = true; persist(); }
   db.base ||= {}; for (const id in db.recs) if (!db.base[id]) db.base[id] = clone(db.recs[id]);
   repairIds();
   tidySeed();
@@ -289,7 +293,14 @@ export function importAll(text) {
 // Each person's own links (their course, the FA's learning site). Private, like the rest of the profile.
 export const DEFAULT_LINKS = [{ id: 'efl', label: 'England Football Learning', url: 'https://learn.englandfootball.com/' }];
 export const coachLinks = () => { const c = get('coach'); return c && Array.isArray(c.links) ? c.links.filter(l => l && l.url) : DEFAULT_LINKS; };
-export const coach = () => get('coach') || put({ id: 'coach', kind: 'coach', team: null, name: 'Joe', initials: 'JE', ratings: {}, ratingLog: [] }, { quiet: true });
+// Your profile. If this device has none yet, a blank placeholder that is never newer than the real one,
+// so it can't overwrite the profile already in your account (it used to be created as a fresh edit, which
+// the cloud then kept over the real one on a new device). It is uploaded only for a brand-new account.
+export function coach() {
+  const c = get('coach'); if (c) return c;
+  const blank = { id: 'coach', kind: 'coach', team: null, created: today(), name: '', initials: '', ratings: {}, ratingLog: [], upd: SEED_TS };
+  db.recs.coach = blank; db.base.coach = clone(blank); persist(); return blank;
+}
 export const teams = () => all('team').sort((a, b) => (!!a.archived - !!b.archived) || (a.order || 0) - (b.order || 0) || a.name.localeCompare(b.name));
 export const team = () => get(db.meta.activeTeam) || teams()[0] || null;
 export function setTeam(id) { db.meta.activeTeam = id; persist(); emit('team'); }
@@ -351,7 +362,7 @@ export function reviewsDue(t) {
 export function lastChange(t) { return reviews(t).find(r => r.change && r.change.trim()) || null; }
 
 export function newTeam(fields, copyFrom) {
-  const t = create('team', null, { name: 'New team', short: '', club: '', season: '', formation: '4-3-3 (6 + two 8s)', style: { build: '', press: '', restdef: '' }, roles: {}, order: teams().length, ...fields });
+  const t = create('team', null, { name: 'New team', sport: 'football', short: '', club: '', season: '', formation: pack(fields && fields.sport).defaultSystem, style: { build: '', press: '', restdef: '' }, roles: {}, order: teams().length, ...fields });
   if (copyFrom) principles(copyFrom).forEach(p => create('principle', t.id, { ...clone(p), id: undefined, team: t.id, history: [], status: 'draft', note: 'Copied from another team. Check it fits this group.' }));
   return t;
 }

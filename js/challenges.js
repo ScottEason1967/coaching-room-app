@@ -147,7 +147,7 @@ export function drillChallenges(d, t) {
   if (!iv.length) out.push(Q('ask', 'How will you intervene? Pick at least one style so you go in with a plan.', 'Coaching behaviours', '#interventions'));
   else if (iv.length === 1 && iv[0] === 'command') out.push(Q('ask', 'Only “command” planned. Where could a question or guided discovery let them find the answer themselves?', 'Coaching behaviours', '#interventions'));
   if ((iv.includes('qa') || iv.includes('guided')) && !has(d.questions)) out.push(Q('ask', 'You plan to ask questions. Write two or three now; questions made up on the spot tend to be “what should you have done?”', 'Coaching behaviours', 'questions'));
-  else if (!has(d.questions)) out.push(Q('ask', 'Planned questions: two or three that open the decision up (“where’s the space when she steps in?”).', 'Coaching behaviours', 'questions'));
+  else if (!has(d.questions)) out.push(Q('ask', 'Planned questions: two or three that open the decision up (“where’s the space when they step in?”).', 'Coaching behaviours', 'questions'));
   if (!has(d.stepIn)) out.push(Q('ask', 'When do you step in? Name the picture that makes you stop it, so you don’t stop it for everything else.', 'Coaching behaviours', 'stepIn'));
   const n = +d.players || items.filter(i => ['att', 'def', 'neu', 'gk'].includes(i.kind)).length;
   if (n > 0 && d.preset !== 'full' && d.preset !== 'half' && d.w && d.h) {
@@ -259,7 +259,7 @@ export function matchChallenges(m, t) {
   if (!squad.length) out.push(Q('ask', 'Who’s in the squad? Pick them so you can give individual instructions.', 'Match preparation', '#squadChips', 'squad'));
   else {
     const noIns = squad.filter(id => !((m.instructions || {})[id] || '').trim()).length;
-    if (noIns) out.push(Q('ask', `${noIns} of ${squad.length} players have no individual instruction. Does each one know her job against this opponent?`, 'Match preparation', '#instructions', 'squad'));
+    if (noIns) out.push(Q('ask', `${noIns} of ${squad.length} players have no individual instruction. Does each one know their job against this opponent?`, 'Match preparation', '#instructions', 'squad'));
   }
   // Principles under test: only the ones this opponent threatens, not every principle every week.
   const focus = (p.focusIds || []).map(S.get).filter(Boolean);

@@ -236,6 +236,29 @@ export const avatar = (src, size, fallback = '', style = '') => src
   ? `<img class="avatar" src="${esc(src)}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px;${style}">`
   : fallback;
 export const logoImg = (src, size, style = '') => src ? `<img class="logo" src="${esc(src)}" alt="" style="width:${size}px;height:${size}px;${style}">` : '';
-// Thornaby's own badge until Joe adds one in Team details.
-export const badgeSrc = t => (t && (t.logo || (/thornaby/i.test(t.name || '') ? 'icons/badge-thornaby.png' : ''))) || '';
-export const teamBadge = (t, size, fs) => badgeSrc(t) ? logoImg(badgeSrc(t), size) : `<span class="badge-num" style="width:${size}px;height:${size}px;font-size:${fs}px;background:var(--c-training);color:#fff">${esc(((t && t.name) || '?')[0])}</span>`;
+// Built-in club badges, used until the team adds its own in Team details. square: a badge on a solid
+// square background, shown whole with rounded corners rather than cut to a circle.
+const CLUB_BADGES = [
+  { re: /thornaby/i, src: 'icons/badge-thornaby.png' },
+  { re: /newcastle futsal/i, src: 'icons/badge-newcastle-futsal.jpg', square: true }
+];
+const builtIn = t => (t && !t.logo && CLUB_BADGES.find(b => b.re.test(t.name || ''))) || null;
+export const badgeSrc = t => (t && (t.logo || (builtIn(t) || {}).src)) || '';
+// Header colour: a team's own colour, darkened where needed so white text on it stays readable (4.5:1).
+export const TEAM_COLOURS = [['Navy', ''], ['Royal blue', '#1D4ED8'], ['Newcastle blue', '#0287E4'], ['Red', '#C8102E'], ['Claret', '#7A263A'], ['Green', '#00703C'], ['Black', '#111111'], ['Purple', '#5B2C83'], ['Orange', '#D9580D']];
+const hexRgb = h => { const m = String(h || '').match(/^#?([0-9a-f]{6})$/i); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const toHex = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+export const contrastWhite = hex => { const c = hexRgb(hex); return c ? 1.05 / (lum(c) + .05) : 0; };
+export function readableColour(hex) {
+  let c = hexRgb(hex); if (!c) return '';
+  for (let i = 0; i < 40 && 1.05 / (lum(c) + .05) < 4.5; i++) c = c.map(v => v * .95);
+  return toHex(c);
+}
+const shade = (hex, k) => toHex(hexRgb(hex).map(v => v * (1 - k)));
+// The header's background for a team: '' means the app's own navy.
+export function teamHeaderBg(t) {
+  const c = readableColour(t && t.colour); if (!c) return '';
+  return `linear-gradient(120deg, ${shade(c, .55)} 0%, ${shade(c, .28)} 55%, ${c} 100%)`;
+}
+export const teamBadge = (t, size, fs) => badgeSrc(t) ? logoImg(badgeSrc(t), size, (builtIn(t) || {}).square ? 'border-radius:' + Math.round(size * .18) + 'px!important' : '') : `<span class="badge-num" style="width:${size}px;height:${size}px;font-size:${fs}px;background:var(--c-training);color:#fff">${esc(((t && t.name) || '?')[0])}</span>`;

@@ -485,7 +485,7 @@ body.viewonly .content :is(input,textarea)::placeholder{color:transparent}
 @media (min-width:900px) and (max-width:1180px){ .topnav a span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)} .topnav a{padding:0 10px} }
 
 /* Team page: a banner in the club colour with the headline numbers, then a card per part showing what is in it */
-.tband{background:linear-gradient(135deg,#0E1A33 0%,#1D4ED8 120%);color:#fff;border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:16px}
+.tband{background:var(--hdr-bg,linear-gradient(135deg,#0E1A33 0%,#1D4ED8 120%));color:#fff;border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:16px}
 .tband .tname{font-family:var(--display);font-weight:700;font-size:30px;line-height:1.05;text-transform:uppercase;letter-spacing:.01em}
 .tband .small{color:rgba(255,255,255,.75)}
 .tband .tedit{color:#fff;font-size:13px;font-weight:600;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.14);text-decoration:none;flex:none}
@@ -634,7 +634,7 @@ body:not([data-sec]) .band .avatarbtn,body[data-sec=""] .band .avatarbtn{box-sha
 /* Club badges are shown whole, never cropped to a circle */
 img.logo{border-radius:0!important;background:transparent!important;padding:0!important}
 /* ===== One header for every screen (Nov 2026): navy, badge and title left, tabs fixed centre, buttons right ===== */
-#topbar.hdr{display:block;background:linear-gradient(120deg,#0E1A33 0%,#14306E 62%,#1D4ED8 135%)!important;color:#fff;padding:calc(8px + var(--safe-t)) 16px 12px;border:0;flex-direction:initial}
+#topbar.hdr{display:block;background:var(--hdr-bg,linear-gradient(120deg,#0E1A33 0%,#14306E 62%,#1D4ED8 135%))!important;color:#fff;padding:calc(8px + var(--safe-t)) 16px 12px;border:0;flex-direction:initial}
 #topbar.hdr > *{width:100%;max-width:1148px;margin-left:auto;margin-right:auto}
 .hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:60px}
 @media (min-width:900px){.hrow{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}}
@@ -684,3 +684,8 @@ img.logo{border-radius:0!important;background:transparent!important;padding:0!im
    when a page is long enough to scroll on a laptop. */
 html{scrollbar-gutter:stable;overflow-y:scroll}
 @supports (scrollbar-gutter:stable){html{overflow-y:auto}}
+/* Header colour swatches (Team details) */
+.swatch{width:40px;height:40px;border-radius:10px;border:2px solid var(--line2);padding:0;cursor:pointer;position:relative;overflow:hidden;flex:none}
+.swatch.on{border-color:var(--text);box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--text)}
+.swatch.custom{background:conic-gradient(#e33,#ec3,#3c5,#3be,#55f,#c3e,#e33);display:inline-flex}
+.swatch.custom input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}

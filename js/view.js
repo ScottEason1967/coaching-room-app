@@ -56,7 +56,7 @@ async function open(p, remember) {
 }
 
 const board = (b, pm) => `<div class="card stack"><div class="row between"><div class="h2">${esc(b.name)}</div><span class="tiny muted">${b.frames.length} frame${b.frames.length === 1 ? '' : 's'}</span></div>
-  ${b.frames.map((f, i) => `<div class="stack tight"><div class="h3">${i + 1}. ${esc(f.name || '')}</div>${frameSvg(f, pm, { style: 'width:100%;height:auto;border-radius:14px;max-height:80vh' })}${f.notes ? `<div class="small" style="color:var(--text2)">${nl2br(f.notes)}</div>` : ''}</div>`).join('')}</div>`;
+  ${b.frames.map((f, i) => `<div class="stack tight"><div class="h3">${i + 1}. ${esc(f.name || '')}</div>${frameSvg(f, pm, { sport: ((data && data.data && data.data.team) || {}).sport, style: 'width:100%;height:auto;border-radius:14px;max-height:80vh' })}${f.notes ? `<div class="small" style="color:var(--text2)">${nl2br(f.notes)}</div>` : ''}</div>`).join('')}</div>`;
 const list = (title, arr) => arr && arr.length ? `<div class="card stack tight"><div class="h3">${title}</div><ul class="small" style="margin:0;padding-left:18px;color:var(--text2)">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
 const row = (l, v) => v ? `<div class="stack tight" style="padding:8px 0;border-top:1px solid var(--line)"><div class="eyebrow">${l}</div><div class="small">${nl2br(v)}</div></div>` : '';
 

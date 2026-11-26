@@ -2,7 +2,7 @@
 import * as S from '../store.js';
 import { PHASES, PHASE_KEYS, POP, popsFor } from '../store.js';
 import { esc, icon, uid, fmtDY, fmtD, today, bindFields, actions, debounce, sheet, closeSheet, confirmSheet, toast, clone } from '../util.js';
-import { FORMATIONS } from '../pitch.js';
+import { pack } from '../sports/index.js';
 import { modelChallenges, principleEvidence, box, chalJump, paintChal } from '../challenges.js';
 import { THEMES, themesFor, themeOf, themeGuessed, drillsForTheme, sessionsForTheme } from '../templates.js';
 
@@ -20,7 +20,7 @@ export default function model(el, params, ctx) {
   const ph = S.meta().modelPhase || 'ip';
   const ps = S.principles(T); const list = ps.filter(p => p.phase === ph);
   const drafts = ps.filter(p => p.status !== 'agreed' && p.note).length;
-  const roles = [...new Set((FORMATIONS[t.formation] || []).map(r => r[0]))];
+  const roles = [...new Set((pack(t).systems[t.formation] || []).map(r => r[0]))];
   const st = t.style || {}; const cb = S.currentBlock(T);
 
   el.innerHTML = `<div class="split wide-right"><div class="stack">
@@ -59,7 +59,7 @@ export default function model(el, params, ctx) {
 
 function shapeHtml(t, roles, st) {
   return `<div class="card stack">
-    <label class="field"><span>Base formation</span><select data-f="formation">${Object.keys(FORMATIONS).map(f => `<option ${f === t.formation ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+    <label class="field"><span>Base formation</span><select data-f="formation">${Object.keys(pack(t).systems).map(f => `<option ${f === t.formation ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
     <div class="grid2">
       <label class="field"><span>How we build</span><select data-f="style.build"><option value="">Not set</option>${['play out from back', 'mixed', 'direct'].map(o => `<option ${o === st.build ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
       <label class="field"><span>Where we defend from</span><select data-f="style.press"><option value="">Not set</option>${['high press', 'mid block', 'low block', 'depends on opponent'].map(o => `<option ${o === st.press ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
@@ -101,7 +101,7 @@ export function principleView(el, [id], ctx) {
         <div class="field"><span>Status</span><div class="seg"><button class="${p.status !== 'agreed' ? 'on part' : ''}" data-act="status" data-arg="draft">Draft</button><button class="${p.status === 'agreed' ? 'on good' : ''}" data-act="status" data-arg="agreed">Agreed</button></div></div></div>
       <label class="field"><span>Principle (short, something players can remember)</span><input type="text" data-f="title" placeholder="e.g. Play out from the back" ${p.title ? '' : 'autofocus'}></label>
       <label class="field"><span>Why: what it means and why we do it</span><textarea data-f="why"></textarea></label>
-      <label class="field"><span>When: the trigger or cue that tells players it’s on</span><input type="text" data-f="trigger" placeholder="e.g. Keeper has it in her hands and their front two are split"></label>
+      <label class="field"><span>When: the trigger or cue that tells players it’s on</span><input type="text" data-f="trigger" placeholder="e.g. Keeper has it in their hands and their front two are split"></label>
       <label class="field"><span>If it’s not on: what we do instead</span><input type="text" data-f="ifNot" placeholder="e.g. Go long to the 9 and squeeze up for the second ball"></label>
       <div class="field"><span>Principles of play it expresses <span class="muted">(course language)</span></span><div class="chips">${pops.map(k => `<button class="chip ${p.pops.includes(k) ? 'on' : ''}" data-act="pop" data-arg="${k}">${POP[k].lab}</button>`).join('')}</div></div>
       <div class="field" id="themeRow"><span>Practice ideas: what is it about? <span class="muted">(links it to sessions from top coaches)</span></span>

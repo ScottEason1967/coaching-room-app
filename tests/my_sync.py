@@ -6,7 +6,7 @@ srv=Server(); MOCK=open('mocksb.js').read()
 async def device(b, w=390, h=844, clock_shift_ms=0):
     ctx=await b.new_context(viewport={'width':w,'height':h},has_touch=True,service_workers='block')
     await ctx.expose_function('__srv', lambda op,p: srv.handle(op,p))
-    await ctx.route('**/js/config.js', lambda r: r.fulfill(content_type='text/javascript', body="export default {url:'https://example.supabase.co',anonKey:'test-anon'};"))
+    await ctx.route('**/js/config.js', lambda r: r.fulfill(content_type='text/javascript', body="export default {url:'https://example.supabase.co',anonKey:'test-anon',exampleData:true};"))
     await ctx.route('**/vendor/supabase.js', lambda r: r.fulfill(content_type='text/javascript', body='/* blocked in test */'))
     if clock_shift_ms:
         await ctx.add_init_script(f"""(()=>{{const R=Date;const S={clock_shift_ms};

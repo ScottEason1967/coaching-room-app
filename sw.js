@@ -1,6 +1,6 @@
 // Offline support. Online: always fetch the latest files (so updates appear
 // straight away) and keep a copy. Offline or slow: use the saved copy.
-const CACHE = 'coaching-room-v39';
+const CACHE = 'coaching-room-v40';
 const SHELL = [
   './',
   'css/app.css',
@@ -14,6 +14,7 @@ const SHELL = [
   'fonts/inter-latin-700-normal.woff2',
   'icons/apple-touch-icon.png',
   'icons/badge-thornaby.png',
+  'icons/badge-newcastle-futsal.jpg',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/maskable-512.png',
@@ -34,6 +35,10 @@ const SHELL = [
   'js/views/board.js',
   'js/views/test.js',
   'js/tester.js',
+  'js/sports/index.js',
+  'js/sports/draw.js',
+  'js/sports/football.js',
+  'js/sports/futsal.js',
   'js/views/drill.js',
   'js/views/home.js',
   'js/views/ideas.js',

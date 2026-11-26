@@ -3,19 +3,21 @@
 // in "Recent sketches" until Joe saves them somewhere (Save to) or deletes them.
 import * as S from '../store.js';
 import { esc, icon, uid, clone, today, fmtD, sheet, closeSheet, toast } from '../util.js';
+import { pack, sportId } from '../sports/index.js';
 
 // A tactics frame as a drill on a full pitch: our players become attackers (keepers stay keepers),
 // opponents become defenders, kit and arrows carry over.
 export function frameToDrill(b, f, name) {
   const pm = S.playerMap(b.team);
   const items = (f.items || []).map(it => {
-    if (it.kind === 'us') { const p = pm[it.pid]; return { id: uid(), kind: p && p.pos === 'GK' ? 'gk' : 'att', x: it.x, y: it.y, label: p ? String(p.num) : '' }; }
+    if (it.kind === 'us') { const p = pm[it.pid]; return { id: uid(), kind: p && p.pos === pack(S.get(b.team)).keeper ? 'gk' : 'att', x: it.x, y: it.y, label: p ? String(p.num) : '' }; }
     if (it.kind === 'opp') return { id: uid(), kind: 'def', x: it.x, y: it.y, label: it.label || '' };
     if (['ball', 'text', 'cone', 'mannequin'].includes(it.kind)) return { ...clone(it), id: uid() };
     return null;
   }).filter(Boolean);
   return S.create('drill', null, {
-    name: name || b.name, type: 'Phase of play', area: 'full', preset: 'full', w: 68, h: 105, items, arrows: clone(f.arrows || []).map(a => ({ ...a, id: uid() })),
+    ...(o => ({ w: o.W, h: o.L, sport: sportId(S.get(b.team)) }))(pack(S.get(b.team)).surface),
+    name: name || b.name, type: 'Phase of play', area: 'full', preset: 'full', items, arrows: clone(f.arrows || []).map(a => ({ ...a, id: uid() })),
     objective: f.notes || '', links: {}, corners: {}, interventions: [], org: '', how: '', points: '', prog: '', reg: '', players: items.filter(i => ['att', 'def', 'gk'].includes(i.kind)).length, minutes: 15
   });
 }

@@ -11,6 +11,7 @@ import { startReview } from './review.js';
 import { drillSvg, frameSvg } from '../pitch.js';
 import { newBlock, programmeHtml } from './block.js';
 import { BOARD_LABEL, newBoardFrame } from './board.js';
+import { pack } from '../sports/index.js';
 
 export const SECTIONS = {
   team: { lab: 'Team', ic: 'model', href: '#/teamhome' },
@@ -43,8 +44,6 @@ const statusPill = (r, td) => {
 /* ---------- Team ---------- */
 // Each part of the team shows what is in it, not just its name: the principles and how many are
 // agreed, the squad by unit with the captains, who is on the staff, the latest sketches.
-const UNIT = { GK: 'gk', RB: 'def', CB: 'def', LB: 'def', FB: 'def', 6: 'mid', 8: 'mid', CM: 'mid', 10: 'mid', RW: 'att', LW: 'att', W: 'att', CF: 'att' };
-const UNITS = [['gk', 'GK'], ['def', 'Defence'], ['mid', 'Midfield'], ['att', 'Attack']];
 const initials = n => (String(n || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2) || '?').toUpperCase();
 export function teamHome(el, params, ctx) {
   const t = S.team(); const T = t.id; ctx.setTop({ title: 'Team' });
@@ -62,7 +61,8 @@ export function teamHome(el, params, ctx) {
        ${ps.length > byPhase.reduce((n, [, l]) => n + Math.min(3, l.length), 0) ? `<div class="tiny muted">and more in the game model</div>` : ''}`
     : `<div class="tempty">No principles yet. Write down how you want to play, one moment of the game at a time.</div>`;
 
-  const units = UNITS.map(([k, lab]) => [k, lab, pl.filter(p => UNIT[p.pos] === k).length]);
+  const PK = pack(t); const UNIT = PK.unit;
+  const units = PK.units.map(([k, lab]) => [k, lab, pl.filter(p => UNIT[p.pos] === k).length]);
   const unset = pl.filter(p => !UNIT[p.pos]).length;
   const capt = c => pl.find(p => p.capt === c);
   const squad = pl.length
@@ -79,8 +79,8 @@ export function teamHome(el, params, ctx) {
 
   const sk = bs.slice(0, 2);
   const sketch = sk.length
-    ? `<div class="tthumbs">${sk.map(b => `<div class="tthumb">${frameSvg(b.frames[0] || { items: [], arrows: [] }, pm, { orient: 'h', style: 'width:100%;height:auto;border-radius:10px;display:block' })}<span class="tiny ell">${esc(b.name)} · ${fmtAgo(b.upd)}</span></div>`).join('')}</div>`
-    : `<div class="tthumbs"><div class="tthumb">${frameSvg({ items: [], arrows: [] }, pm, { orient: 'h', style: 'width:100%;height:auto;border-radius:10px;display:block;opacity:.55' })}</div><div class="small muted" style="align-self:center">A blank pitch for ideas and team talks. Saved sketches show here.</div></div>`;
+    ? `<div class="tthumbs">${sk.map(b => `<div class="tthumb">${frameSvg(b.frames[0] || { items: [], arrows: [] }, pm, { sport: t, orient: 'h', style: 'width:100%;height:auto;border-radius:10px;display:block' })}<span class="tiny ell">${esc(b.name)} · ${fmtAgo(b.upd)}</span></div>`).join('')}</div>`
+    : `<div class="tthumbs"><div class="tthumb">${frameSvg({ items: [], arrows: [] }, pm, { sport: t, orient: 'h', style: 'width:100%;height:auto;border-radius:10px;display:block;opacity:.55' })}</div><div class="small muted" style="align-self:center">A blank pitch for ideas and team talks. Saved sketches show here.</div></div>`;
 
   const card = (id, href, ic, title, right, body, cta) => `<a class="tcard" id="${id}" href="${href}"><div class="tchead">${icon(ic)}<span class="t">${title}</span><span class="r">${right}</span><span class="chev">›</span></div>${body}<span class="tcta">${cta}</span></a>`;
   el.innerHTML = `<div class="stack">
@@ -181,7 +181,7 @@ export function sketch(el, params, ctx) {
   const dsk = S.drillSketches();
   const recent = [...bsk.map(b => ({ k: 'b', r: b })), ...dsk.map(d => ({ k: 'd', r: d }))].sort((a, b) => (b.r.upd || '').localeCompare(a.r.upd || ''));
   const card = (x, id) => x.k === 'b'
-    ? `<a class="card link stack tight" href="#/board/${x.r.id}" style="text-decoration:none;display:flex">${frameSvg(x.r.frames[0] || { items: [], arrows: [] }, pm, { orient: 'h', style: 'width:100%;height:auto;border-radius:12px' })}
+    ? `<a class="card link stack tight" href="#/board/${x.r.id}" style="text-decoration:none;display:flex">${frameSvg(x.r.frames[0] || { items: [], arrows: [] }, pm, { sport: S.get(x.r.team), orient: 'h', style: 'width:100%;height:auto;border-radius:12px' })}
       <div class="row between nowrap"><span class="h3">${esc(x.r.name)}</span><span class="pill grey">${BOARD_LABEL(x.r.type === 'sketch' ? 'phase' : x.r.type)}</span></div><span class="tiny muted">${x.r.frames.length} frame${x.r.frames.length === 1 ? '' : 's'} · edited ${fmtAgo(x.r.upd)}</span></a>`
     : `<a class="card link stack tight" href="#/drill/${x.r.id}" style="text-decoration:none;display:flex">${drillSvg(x.r, { style: 'width:100%;height:150px;border-radius:12px' })}
       <div class="row between nowrap"><span class="h3">${esc(x.r.name)}</span><span class="pill grey">Drill</span></div><span class="tiny muted">edited ${fmtAgo(x.r.upd)}</span></a>`;

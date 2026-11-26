@@ -2,8 +2,8 @@
 import * as S from '../store.js';
 import * as cloud from '../cloud.js';
 import { CPD_TYPES, PHASES } from '../store.js';
-import { esc, icon, uid, today, fmtD, fmtDY, fmtAgo, bindFields, actions, debounce, confirmSheet, toast, sheet, closeSheet, shareFile, pickImage, avatar, logoImg, teamBadge, badgeSrc } from '../util.js';
-import { FORMATIONS } from '../pitch.js';
+import { esc, icon, uid, today, fmtD, fmtDY, fmtAgo, bindFields, actions, debounce, confirmSheet, toast, sheet, closeSheet, shareFile, pickImage, avatar, logoImg, teamBadge, badgeSrc, TEAM_COLOURS, teamHeaderBg } from '../util.js';
+import { SPORT_LIST, pack, sportId } from '../sports/index.js';
 import { sessionStats } from '../challenges.js';
 
 export default function more(el, params, ctx) {
@@ -12,7 +12,7 @@ export default function more(el, params, ctx) {
   const save = debounce(() => S.put(c), 400);
   const st = cloud.status();
   el.innerHTML = `<div class="stack" style="max-width:720px">
-    <div class="card row nowrap" style="gap:14px;align-items:flex-start"><div class="stack tight" style="align-items:center;gap:6px">${avatar(c.photo, 72, `<span class="badge-num" style="width:72px;height:72px;font-size:28px;background:var(--surface2)">${esc(c.initials || 'JE')}</span>`)}
+    <div class="card row nowrap" style="gap:14px;align-items:flex-start"><div class="stack tight" style="align-items:center;gap:6px">${avatar(c.photo, 72, `<span class="badge-num" style="width:72px;height:72px;font-size:28px;background:var(--surface2)">${esc(c.initials || ((c.name || '').trim()[0] || '').toUpperCase() || '·')}</span>`)}
         <button class="btn sm" data-act="photo" id="mePhoto">${c.photo ? 'Change' : 'Add photo'}</button>${c.photo ? '<button class="btn sm" data-act="unphoto" style="min-height:32px">Remove</button>' : ''}</div>
       <div class="grow row" style="gap:10px"><label class="field grow"><span>Your name</span><input type="text" data-f="name"></label><label class="field" style="width:90px"><span>Initials</span><input type="text" data-f="initials" maxlength="3"></label></div></div>
     <div class="card stack tight" id="myLinks"><div class="h3">My links</div>
@@ -159,17 +159,41 @@ export function teamsView(el, params, ctx) {
 
 export function teamView(el, [id], ctx) {
   if (id === 'new') {
-    ctx.setTop({ back: '#/teams', title: 'New team' });
-    const ts = S.teams();
-    el.innerHTML = `<div class="card stack" style="max-width:620px">
-      <label class="field"><span>Team name</span><input type="text" id="tN" placeholder="e.g. Thornaby FC Women" autofocus></label>
+    const ts = S.teams(); const first = !ts.length;
+    // A brand-new account: the first thing is choosing the sport and naming the team. While this device
+    // is still fetching the account's teams for the first time, say so rather than offer a new team.
+    if (first && cloud.configured() && cloud.signedIn() && !S.meta().lastSync && navigator.onLine) {
+      ctx.setTop({ title: 'Welcome' });
+      el.innerHTML = `<div class="card stack" style="max-width:620px" id="teamLoading"><div class="h2" style="margin:0">Loading your teams…</div>
+        <p class="small muted" style="margin:0">Fetching what is already in your account. This takes a few seconds the first time on a device.</p>
+        <button class="btn sm" id="tAnyway" style="align-self:flex-start">Set up a new team instead</button></div>`;
+      el.querySelector('#tAnyway').onclick = () => { S.setMeta('lastSync', S.meta().lastSync || 'skipped'); ctx.refresh(); };
+      return;
+    }
+    ctx.setTop(first ? { title: 'Set up your team' } : { back: '#/teams', title: 'New team' });
+    let sport = 'football';
+    el.innerHTML = `<div class="card stack" style="max-width:620px" id="newTeam">
+      ${first ? '<p class="lead" style="margin:0">Welcome. Pick your sport and name your team. You can add more teams later.</p>' : ''}
+      ${first && !S.coach().name ? '<label class="field"><span>Your name</span><input type="text" id="tMe" autocomplete="name"></label>' : ''}
+      <div class="field"><span>Sport</span><div class="seg" id="tSp" role="radiogroup" aria-label="Sport">${SPORT_LIST.map(p => `<button type="button" role="radio" data-sp="${p.id}" aria-checked="${p.id === sport}" class="${p.id === sport ? 'on' : ''}">${esc(p.name)}</button>`).join('')}</div></div>
+      <label class="field"><span>Team name</span><input type="text" id="tN" placeholder="e.g. Newcastle Futsal"></label>
       <div class="grid2"><label class="field"><span>Club</span><input type="text" id="tC"></label><label class="field"><span>Season</span><input type="text" id="tS" placeholder="2026/27"></label></div>
-      <label class="field"><span>Base formation</span><select id="tF">${Object.keys(FORMATIONS).map(f => `<option>${esc(f)}</option>`).join('')}</select></label>
-      ${ts.length ? `<label class="field"><span>Start the game model from</span><select id="tP"><option value="">A blank game model</option>${ts.map(t => `<option value="${t.id}">A copy of ${esc(t.name)}’s principles</option>`).join('')}</select></label><p class="tiny muted" style="margin:0">A new group may need very different principles. Copies come in as drafts.</p>` : ''}
-      <div class="row" style="justify-content:flex-end"><a class="btn" href="#/teams">Cancel</a><button class="btn pri" id="tGo">Create team</button></div></div>`;
+      <label class="field"><span>Base system</span><select id="tF"></select></label>
+      <div id="tCopy"></div>
+      <div class="row" style="justify-content:flex-end">${first ? '' : '<a class="btn" href="#/teams">Cancel</a>'}<button class="btn pri" id="tGo">Create team</button></div></div>`;
+    const fill = () => {
+      const P = pack(sport);
+      el.querySelector('#tF').innerHTML = Object.keys(P.systems).map(f => `<option ${f === P.defaultSystem ? 'selected' : ''}>${esc(f)}</option>`).join('');
+      const same = ts.filter(t => sportId(t) === sport);
+      el.querySelector('#tCopy').innerHTML = same.length ? `<label class="field"><span>Start the game model from</span><select id="tP"><option value="">A blank game model</option>${same.map(t => `<option value="${t.id}">A copy of ${esc(t.name)}’s principles</option>`).join('')}</select></label><p class="tiny muted" style="margin:0">A new team often plays the same way as one you already coach. Copied principles start as drafts.</p>` : '';
+    };
+    el.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { sport = b.dataset.sp; el.querySelectorAll('[data-sp]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); fill(); });
+    fill();
     el.querySelector('#tGo').onclick = () => {
       const name = el.querySelector('#tN').value.trim(); if (!name) return toast('Give the team a name');
-      const t = S.newTeam({ name, club: el.querySelector('#tC').value.trim(), season: el.querySelector('#tS').value.trim(), formation: el.querySelector('#tF').value }, el.querySelector('#tP')?.value || null);
+      const me = el.querySelector('#tMe'); if (me && !me.value.trim()) return toast('Add your name');
+      if (me) { const c = S.coach(); c.name = me.value.trim(); c.initials = c.name.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase(); S.put(c); }
+      const t = S.newTeam({ name, sport, club: el.querySelector('#tC').value.trim(), season: el.querySelector('#tS').value.trim(), formation: el.querySelector('#tF').value }, el.querySelector('#tP')?.value || null);
       S.setTeam(t.id); toast('Now add the squad'); location.hash = '#/squad';
     };
     return;
@@ -182,13 +206,19 @@ export function teamView(el, [id], ctx) {
   el.innerHTML = `<div class="stack" style="max-width:620px"><div class="card stack">
     <div class="row nowrap" style="gap:14px" id="teamLogo">${teamBadge(t, 72, 30)}
       <div class="stack tight grow"><div class="label">Club badge</div><div class="row" style="gap:8px"><button class="btn sm" data-act="logo">${t.logo || badgeSrc(t) ? 'Change badge' : 'Add the club badge'}</button>${t.logo ? '<button class="btn sm" data-act="unlogo">Remove</button>' : ''}</div><div class="tiny muted">Shows on the team switcher, printouts and the player and staff pages. A PNG with a see-through background looks best.</div></div></div>
+    <div class="small muted" id="tSport">Sport: <b>${esc(pack(t).name)}</b> (set when the team was made)</div>
     <label class="field"><span>Team name</span><input type="text" data-f="name"></label>
     <div class="grid2"><label class="field"><span>Short name</span><input type="text" data-f="short"></label><label class="field"><span>Club</span><input type="text" data-f="club"></label></div>
-    <div class="grid2"><label class="field"><span>Season</span><input type="text" data-f="season"></label><label class="field"><span>Base formation</span><select data-f="formation">${Object.keys(FORMATIONS).map(f => `<option ${f === t.formation ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label></div>
+    <div class="grid2"><label class="field"><span>Season</span><input type="text" data-f="season"></label><label class="field"><span>Base system</span><select data-f="formation">${Object.keys(pack(t).systems).map(f => `<option ${f === t.formation ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label></div>
+    <div class="field"><span>Header colour</span><div class="row" style="gap:8px;flex-wrap:wrap" id="tCol">${TEAM_COLOURS.map(([n, c]) => `<button type="button" class="swatch ${(t.colour || '') === c ? 'on' : ''}" data-col="${c}" aria-label="${esc(n)}" aria-pressed="${(t.colour || '') === c}" title="${esc(n)}" style="background:${c ? teamHeaderBg({ colour: c }) : 'linear-gradient(120deg,#0E1A33 0%,#14306E 62%,#1D4ED8 135%)'}"></button>`).join('')}<label class="swatch custom" title="Pick your own"><input type="color" id="tColPick" value="${esc(t.colour || '#0E1A33')}" aria-label="Pick your own colour"></label></div>
+      <span class="tiny muted">The band at the top of every screen for this team. Very light colours are darkened so the white writing stays easy to read.</span></div>
     <label class="check"><input type="checkbox" data-f="archived"> Archived (a team you no longer coach; kept for your records)</label></div>
     <div class="card small muted">${counts.map(([k, n]) => `${n} ${k}${n === 1 ? '' : 's'}`).join(' · ')}</div>
     <div class="row">${S.team() && S.team().id === t.id ? '<span class="pill">Current team</span>' : `<button class="btn pri" data-act="use">Switch to this team</button>`}<div class="grow"></div><button class="btn danger" data-act="del">${icon('trash')}Delete team</button></div></div>`;
   bindFields(el, t, () => save());
+  const setCol = c => { if (c) t.colour = c.toUpperCase(); else delete t.colour; S.put(t); ctx.refresh(); };
+  el.querySelectorAll('[data-col]').forEach(b => b.onclick = () => setCol(b.dataset.col));
+  el.querySelector('#tColPick').onchange = e => setCol(e.target.value);
   actions(el, {
     use: () => { S.setTeam(t.id); location.hash = '#/home'; },
     logo: async () => { const src = await pickImage({ max: 256, square: false, logo: true }); if (!src) return; t.logo = src; S.put(t); ctx.refresh(); toast('Badge saved'); },

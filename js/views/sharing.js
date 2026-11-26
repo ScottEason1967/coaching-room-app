@@ -4,11 +4,11 @@
 import * as S from '../store.js';
 import * as cloud from '../cloud.js';
 import { PHASES, GOAL_STATUS } from '../store.js';
-import { esc, icon, token, pin4, sheet, closeSheet, toast, shareText, fmtD, fmtAgo, lines, today, debounce } from '../util.js';
+import { esc, icon, token, pin4, sheet, closeSheet, toast, shareText, fmtD, fmtAgo, lines, today, debounce, badgeSrc } from '../util.js';
 import { sessionStats, sessionKit } from '../challenges.js';
 import { kitLabel } from '../print.js';
 
-const teamInfo = T => { const t = S.get(T) || {}; return { name: t.name || '', season: t.season || '', logo: t.logo || '' }; };
+const teamInfo = T => { const t = S.get(T) || {}; return { name: t.name || '', season: t.season || '', logo: badgeSrc(t), sport: t.sport || 'football' }; };
 const drillOut = (d, T) => ({ name: d.name, type: d.type, w: d.w, h: d.h, preset: d.preset, items: d.items || [], arrows: d.arrows || [], objective: d.objective, org: d.org, how: d.how, points: d.points, prog: d.prog, reg: d.reg, players: d.players, transition: d.transition || '', success: d.success || '', questions: d.questions || '', principles: S.drillLinks(d, T).map(S.get).filter(Boolean).map(p => p.title) });
 const boardOut = b => ({ name: b.name, type: b.type, frames: b.frames.map(f => ({ name: f.name, phase: f.phase, notes: f.notes, items: f.items, arrows: f.arrows })) });
 function playersFor(boards, T) {
@@ -94,7 +94,7 @@ export function shareSheet(kind, rec) {
   const url = sh.token ? cloud.shareUrl(sh.token) : '';
   const el = sheet(`<div class="stack"><div class="h2">${kind === 'player' ? 'Player page' : 'Share with staff'}</div>
     ${!ready ? `<div class="card inset small">${cloud.configured() ? 'Sign in to cloud sync first. Links live online so people can open them on their own phones.' : 'Links need cloud sync switched on. The README explains the one-off setup (about 15 minutes).'} <a href="#/cloud" id="goCloud">Cloud sync settings</a></div>`
-      : !sh.token ? `<p class="small muted" style="margin:0">Creates a private link for ${who}. They need the link and a 4-digit PIN. Five wrong PINs locks the link for 15 minutes.${kind === 'player' ? ' The page shows her development goals, your agreed principles, the next match (her instruction and the keys) and set-piece boards you’ve marked for players. Never your private notes.' : ''}</p>
+      : !sh.token ? `<p class="small muted" style="margin:0">Creates a private link for ${who}. They need the link and a 4-digit PIN. Five wrong PINs locks the link for 15 minutes.${kind === 'player' ? ' The page shows their development goals, your agreed principles, the next match (their instruction and the keys) and set-piece boards you’ve marked for players. Never your private notes.' : ''}</p>
         <button class="btn pri" id="shMake">${icon('link')}Create link and PIN</button>`
       : `<label class="field"><span>Link</span><input type="text" readonly value="${esc(url)}" id="shUrl"></label>
         <div class="row between"><div><div class="label">PIN</div><div class="display" style="font-size:40px;letter-spacing:.12em;color:var(--lamp)">${esc(sh.pin || '••••')}</div></div>

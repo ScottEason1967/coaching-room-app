@@ -1,7 +1,7 @@
 // App shell: navigation, team switcher, router, sync status.
 import * as S from './store.js';
 import * as cloud from './cloud.js';
-import { $, esc, icon, sheet, closeSheet, toast, autosize, avatar, teamBadge } from './util.js';
+import { $, esc, icon, sheet, closeSheet, toast, autosize, avatar, teamBadge, teamHeaderBg } from './util.js';
 
 import home, { openStartHere } from './views/home.js';
 import { teamHome, training, matches, analysis, sketch } from './views/hubs.js';
@@ -65,8 +65,13 @@ export const ctx = {
 
 function route(keepScroll) {
   if (!started) return;   // behind the sign-in screen: render nothing
+  // No team yet (a new account, or every team deleted): set one up first.
   if (!S.team() && !['teams', 'team', 'cloud', 'more'].includes(parse().name)) {
-    location.hash = '#/teams'; return;
+    location.hash = '#/team/new'; return;
+  }
+  // The first sync brought this account's teams in while the set-up screen was showing: go to them.
+  if (S.team() && parse().name === 'team' && parse().params[0] === 'new' && current.name === 'team' && document.getElementById('teamLoading')) {
+    location.replace('#/home'); return;
   }
   const r = parse(); const R = ROUTES[r.name];
   const same = r.name === current.name && r.params.join('/') === current.params.join('/');
@@ -108,10 +113,12 @@ function renderTop() {
   const t = S.team(); const c = S.coach(); const tb = $('#topbar');
   const guide = top.home ? `<button type="button" class="btn guide-btn" data-act="guide" id="guideBtn">Start here guide</button>` : '';
   const help = helpFor(current.name, current.params) ? `<button type="button" class="btn icon" data-act="help" aria-label="How to use this screen" title="How to use this screen" style="font-weight:700;font-size:17px">?</button>` : '';
-  const right = `<div class="row nowrap" style="gap:6px">${top.actions || ''}${guide}${help}<a href="#/cloud" class="btn icon" aria-label="Sync: ${esc(syncLabel())}" title="${esc(syncLabel())}" style="border:0;width:36px;background:transparent!important">${syncDot()}</a><button type="button" class="btn icon" id="meBtn" data-act="me" aria-label="Your profile, pathway and settings" style="font-weight:600;font-size:14px;${c.photo ? 'padding:0;overflow:hidden' : ''}">${avatar(c.photo, 40, esc(c.initials || 'JE'))}</button></div>`;
+  const right = `<div class="row nowrap" style="gap:6px">${top.actions || ''}${guide}${help}<a href="#/cloud" class="btn icon" aria-label="Sync: ${esc(syncLabel())}" title="${esc(syncLabel())}" style="border:0;width:36px;background:transparent!important">${syncDot()}</a><button type="button" class="btn icon" id="meBtn" data-act="me" aria-label="Your profile, pathway and settings" style="font-weight:600;font-size:14px;${c.photo ? 'padding:0;overflow:hidden' : ''}">${avatar(c.photo, 40, esc(c.initials || ((c.name || '').trim()[0] || '').toUpperCase() || '·'))}</button></div>`;
   // One header on every screen: club badge and page title on the left, the tabs fixed in the
   // middle, your buttons on the right. Only screens deeper than a tab show a way back.
   tb.classList.add('band', 'hdr'); tb.classList.toggle('compact', !!top.compact);
+  // The team's own header colour (Team details); none means the app's navy.
+  const hbg = teamHeaderBg(t); if (hbg) document.body.style.setProperty('--hdr-bg', hbg); else document.body.style.removeProperty('--hdr-bg');
   const deep = top.back && !isTabHome(top.back);
   const others = cloud.othersHere(here());
   const chips = others.length ? `<span class="here" id="hereChips" title="${esc(others.map(o => o.name).join(', '))} ${others.length > 1 ? 'are' : 'is'} here too">${others.slice(0, 3).map(o => `<span class="herec">${esc(((o.name || '?').trim()[0] || '?').toUpperCase())}</span>`).join('')}<span class="sr">${esc(others.map(o => o.name).join(', '))} ${others.length > 1 ? 'are' : 'is'} looking at this too</span></span>` : '';
@@ -120,7 +127,7 @@ function renderTop() {
   const title = top.title || 'Coaching Room';
   const sub = top.sub ? (top.onSub ? `<button type="button" class="bandsub" id="bandSub" aria-label="${esc(top.sub)}. Edit the details">${esc(top.sub)} ›</button>` : `<div class="bandsub">${esc(top.sub)}</div>`) : '';
   tb.innerHTML = `<div class="hrow">
-      <div class="hleft"><button type="button" class="hbadge" data-act="team" aria-label="Switch team">${teamBadge(t, 50, 22)}</button><div class="htext">${line1}<div class="bandtitle ${title.length > 18 ? 'tvlong' : title.length > 11 ? 'tlong' : ''}" id="bandTitle">${esc(title)}</div></div></div>
+      <div class="hleft">${t ? `<button type="button" class="hbadge" data-act="team" aria-label="Switch team">${teamBadge(t, 50, 22)}</button>` : ''}<div class="htext">${line1}<div class="bandtitle ${title.length > 18 ? 'tvlong' : title.length > 11 ? 'tlong' : ''}" id="bandTitle">${esc(title)}</div></div></div>
       ${topNav()}
       <div class="hright">${chips}${right}</div>
     </div>${sub ? `<div class="hmore">${sub}</div>` : ''}${top.bug ? `<div class="hbug">${top.bug}</div>` : ''}`;
@@ -149,7 +156,7 @@ function ringMini() {
 // Everything about you rather than the team: pathway, logbook, settings, sync.
 function profileMenu() {
   const c = S.coach();
-  const el = sheet(`<div class="stack" id="meMenu"><div class="row nowrap" style="gap:12px">${avatar(c.photo, 52, `<span class="badge-num" style="width:52px;height:52px;background:var(--surface2);color:var(--text)">${esc(c.initials || 'JE')}</span>`)}<div><div class="h2" style="margin:0">${esc(c.name || 'You')}</div><div class="tiny muted">Your own development, separate from the team</div></div></div>
+  const el = sheet(`<div class="stack" id="meMenu"><div class="row nowrap" style="gap:12px">${avatar(c.photo, 52, `<span class="badge-num" style="width:52px;height:52px;background:var(--surface2);color:var(--text)">${esc(c.initials || ((c.name || '').trim()[0] || '').toUpperCase() || '·')}</span>`)}<div><div class="h2" style="margin:0">${esc(c.name || 'You')}</div><div class="tiny muted">Your own development, separate from the team</div></div></div>
     <div class="list">
       <a class="item" href="#/pathway"><span class="badge-num" style="background:var(--surface2);color:var(--text2)">${icon('ladder', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">Pathway</span><span class="s">UEFA C to Pro: strengths, development, evidence</span></span></a>
       <a class="item" href="#/logbook"><span class="badge-num" style="background:var(--surface2);color:var(--text2)">${icon('book', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">Logbook</span><span class="s">Hours, CPD and reflections</span></span></a>
@@ -246,7 +253,7 @@ function start() {
 /* ---------- Boot ---------- */
 async function boot() {
   const recovering = /type=recovery/.test(location.hash);   // opened from a password-reset email
-  S.load(); S.coach();
+  S.load({ example: !cloud.configured() || cloud.exampleData() }); S.coach();
   window.addEventListener('hashchange', () => { closeSheet(); route(); });
   S.onChange(src => {
     if (src === 'remote') safeRefresh();
@@ -255,7 +262,7 @@ async function boot() {
     if (src === 'members') { const T1 = S.team(); document.body.classList.toggle('viewonly', !!T1 && S.roleIn(T1.id) === 'viewer'); if (['staff', 'teamhome', 'home'].includes(current.name)) safeRefresh(); else renderTop(); }
     if (src === 'conflict') toast('Someone else changed the same thing more recently, so their version is kept. What you wrote is saved under your profile picture > Cloud sync.', 7000);
   });
-  cloud.onStatus(() => { const s = $('#topbar'); if (s) renderTop(); const sd = $('#sideSync'); if (sd) sd.innerHTML = `${syncDot()}<span>${syncLabel()}</span>`; });
+  cloud.onStatus(() => { const s = $('#topbar'); if (s) renderTop(); if (document.getElementById('teamLoading') && S.meta().lastSync) safeRefresh(); const sd = $('#sideSync'); if (sd) sd.innerHTML = `${syncDot()}<span>${syncLabel()}</span>`; });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
   }

@@ -1,32 +1,23 @@
 // Pitch, kit and touch canvas. Shared by the app and the player/staff view page.
-// Canonical board coordinates: a vertical 68 x 105 m pitch, our goal at the bottom.
+// Board coordinates are metres on the team's playing surface (football 68 x 105, futsal 20 x 40),
+// vertical, our goal at the bottom. The sizes come from sports/.
 import { esc, uid } from './util.js';
+import { pack, viewBoxFor, rotH } from './sports/index.js';
+import football from './sports/football.js';
 
 export const TEAM_COL = '#3D7BFF', GK_COL = '#2FB67A', OPP_COL = '#D63B3B';
-const GRASS_A = '#1F6B3F', GRASS_B = '#237446';
+import { GRASS_A, GRASS_B } from './sports/draw.js';
 
-export function pitchFull() {
-  let s = '';
-  for (let i = 0; i < 20; i++) s += `<rect x="0" y="${i * 5.25}" width="68" height="5.25" fill="${i % 2 ? GRASS_A : GRASS_B}"/>`;
-  const L = 'stroke="#fff" stroke-width="0.35" fill="none" opacity=".85"';
-  s += `<rect x="0" y="0" width="68" height="105" ${L}/><line x1="0" y1="52.5" x2="68" y2="52.5" ${L}/><circle cx="34" cy="52.5" r="9.15" ${L}/><circle cx="34" cy="52.5" r=".45" fill="#fff"/>`;
-  [0, 1].forEach(t => {
-    const y0 = t ? 105 : 0, d = t ? -1 : 1;
-    s += `<rect x="${34 - 20.16}" y="${t ? 105 - 16.5 : 0}" width="40.32" height="16.5" ${L}/><rect x="${34 - 9.16}" y="${t ? 105 - 5.5 : 0}" width="18.32" height="5.5" ${L}/>`;
-    s += `<circle cx="34" cy="${y0 + d * 11}" r=".45" fill="#fff"/>`;
-    s += `<path d="M ${34 - 7.3} ${y0 + d * 16.5} A 9.15 9.15 0 0 ${t ? 1 : 0} ${34 + 7.3} ${y0 + d * 16.5}" ${L}/>`;
-    s += `<rect x="${34 - 3.66}" y="${t ? 105 : -2}" width="7.32" height="2" fill="rgba(255,255,255,.3)" stroke="#fff" stroke-width=".3"/>`;
-  });
-  return s;
-}
+// The full playing surface for a team (or sport id); football if none is given.
+export function pitchFull(t) { return pack(t).surface.draw(); }
 
-export function areaBg(w, h, preset) {
-  if (preset === 'full') return pitchFull();
+export function areaBg(w, h, preset, sport) {
+  if (preset === 'full') return pitchFull(sport);
   let s = ''; const band = Math.max(2, h / 10);
   for (let y = 0, i = 0; y < h; y += band, i++) s += `<rect x="0" y="${y}" width="${w}" height="${Math.min(band, h - y)}" fill="${i % 2 ? GRASS_A : GRASS_B}"/>`;
   const L = 'stroke="#fff" stroke-width="0.3" fill="none" opacity=".85"';
   if (preset === 'half') {
-    s += `<rect x="0" y="0" width="68" height="52.5" ${L}/><rect x="${34 - 20.16}" y="0" width="40.32" height="16.5" ${L}/><rect x="${34 - 9.16}" y="0" width="18.32" height="5.5" ${L}/><circle cx="34" cy="11" r=".45" fill="#fff"/><path d="M ${34 - 7.3} 16.5 A 9.15 9.15 0 0 0 ${34 + 7.3} 16.5" ${L}/><path d="M ${34 - 9.15} 52.5 A 9.15 9.15 0 0 1 ${34 + 9.15} 52.5" ${L}/><rect x="${34 - 3.66}" y="-2" width="7.32" height="2" fill="rgba(255,255,255,.3)" stroke="#fff" stroke-width=".3"/>`;
+    s += pack(sport).surface.half.draw();
   } else {
     const g = w > 40 || h > 40 ? 10 : 5;
     for (let x = g; x < w; x += g) s += `<line x1="${x}" y1="0" x2="${x}" y2="${h}" stroke="#fff" stroke-width=".08" opacity=".3"/>`;
@@ -98,29 +89,9 @@ function ballSvg(s) {
     + `<circle r="${R}" fill="#fff"/>${rim}${seams}${centre}<circle r="${R}" fill="none" stroke="#151515" stroke-width="${.07 * s}"/>`;
 }
 
-export const FORMATIONS = {
-  '4-3-3 (6 + two 8s)': [['GK', 34, 100], ['RB', 58, 82], ['CB', 42, 88], ['CB', 26, 88], ['LB', 10, 82], ['6', 34, 72], ['8', 46, 58], ['8', 22, 58], ['RW', 58, 38], ['LW', 10, 38], ['CF', 34, 30]],
-  '4-4-2': [['GK', 34, 100], ['RB', 58, 82], ['CB', 42, 88], ['CB', 26, 88], ['LB', 10, 82], ['RM', 58, 58], ['CM', 40, 62], ['CM', 28, 62], ['LM', 10, 58], ['ST', 40, 36], ['ST', 28, 36]],
-  '4-2-3-1': [['GK', 34, 100], ['RB', 58, 82], ['CB', 42, 88], ['CB', 26, 88], ['LB', 10, 82], ['DM', 41, 70], ['DM', 27, 70], ['RAM', 56, 50], ['10', 34, 50], ['LAM', 12, 50], ['ST', 34, 32]],
-  '4-5-1 (block)': [['GK', 34, 100], ['RB', 56, 84], ['CB', 41, 86], ['CB', 27, 86], ['LB', 12, 84], ['RM', 58, 66], ['CM', 44, 68], ['DM', 34, 72], ['CM', 24, 68], ['LM', 10, 66], ['ST', 34, 52]],
-  '3-5-2': [['GK', 34, 100], ['CB', 48, 86], ['CB', 34, 88], ['CB', 20, 86], ['RWB', 62, 62], ['CM', 46, 62], ['DM', 34, 70], ['CM', 22, 62], ['LWB', 6, 62], ['ST', 40, 36], ['ST', 28, 36]]
-};
-// Extra shapes for the opposition's quick buttons (y: 100 is their own goal line end, as above).
-export const OPP_SHAPES = {
-  '4-4-2': FORMATIONS['4-4-2'],
-  '4-3-3': [['GK', 34, 100], ['RB', 58, 82], ['CB', 42, 88], ['CB', 26, 88], ['LB', 10, 82], ['CM', 46, 62], ['DM', 34, 70], ['CM', 22, 62], ['RW', 58, 38], ['LW', 10, 38], ['ST', 34, 32]],
-  '4-2-3-1': FORMATIONS['4-2-3-1'],
-  '4-1-4-1': [['GK', 34, 100], ['RB', 58, 82], ['CB', 42, 88], ['CB', 26, 88], ['LB', 10, 82], ['DM', 34, 72], ['RM', 58, 54], ['CM', 42, 58], ['CM', 26, 58], ['LM', 10, 54], ['ST', 34, 34]],
-  '4-5-1 low block': FORMATIONS['4-5-1 (block)'],
-  '3-5-2': FORMATIONS['3-5-2'],
-  '3-4-3': [['GK', 34, 100], ['CB', 48, 86], ['CB', 34, 88], ['CB', 20, 86], ['RM', 60, 62], ['CM', 42, 66], ['CM', 26, 66], ['LM', 8, 62], ['RW', 54, 38], ['LW', 14, 38], ['ST', 34, 32]],
-  '5-3-2': [['GK', 34, 100], ['RWB', 60, 78], ['CB', 46, 86], ['CB', 34, 88], ['CB', 22, 86], ['LWB', 8, 78], ['CM', 48, 62], ['CM', 34, 66], ['CM', 20, 62], ['ST', 40, 38], ['ST', 28, 38]]
-};
-
-export const AREAS = {
-  box10: ['10 x 10 m', 10, 10], box15: ['15 x 15 m', 15, 15], box20: ['20 x 20 m', 20, 20], ssg30: ['30 x 20 m', 30, 20],
-  ssg40: ['40 x 30 m', 40, 30], third: ['Final third', 68, 35], half: ['Half pitch', 68, 52.5], full: ['Full pitch', 68, 105], custom: ['Custom', 20, 20]
-};
+// Football's formations, shapes and areas live in sports/football.js; kept here under their old names
+// so nothing that imports them changes.
+export const FORMATIONS = football.systems, OPP_SHAPES = football.oppShapes, AREAS = football.areas;
 
 export function drillScale(w, h) { return Math.max(.6, Math.min(2.2, Math.max(w, h) / 34)); }
 export const BOARD_SC = 2.6;
@@ -138,18 +109,18 @@ export function boardItem(it, sc, players) {
 }
 const isText = it => it.kind === 'us' || it.kind === 'opp' || (EQUIP[it.kind] && EQUIP[it.kind].text);
 
-const ROT_H = 'matrix(0,1,-1,0,105,0)';
-export function boardViewBox(orient) { return orient === 'h' ? '-4 -3 113 74' : '-3 -4 74 113'; }
+export function boardViewBox(orient, sport) { return viewBoxFor(sport, orient); }
+export const boardScale = sport => pack(sport).surface.sc;
 
 // Static SVG of one board frame (thumbnails, print, share page).
-export function frameSvg(f, players, { orient = 'v', cls = '', style = '', overlay = '', underlay = '', hide = null, attrs = '' } = {}) {
-  const sc = BOARD_SC; const pf = newPfx();
+export function frameSvg(f, players, { orient = 'v', cls = '', style = '', overlay = '', underlay = '', hide = null, attrs = '', sport = null } = {}) {
+  const sc = pack(sport).surface.sc; const pf = newPfx();
   const items = (f.items || []).filter(it => !hide || !hide(it)).map(it => `<g transform="translate(${it.x} ${it.y}) rotate(${(it.r || 0) + (orient === 'h' && isText(it) ? -90 : 0)})">${boardItem(it, sc, players)}</g>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${boardViewBox(orient)}" class="${cls}" style="background:#16502F;${style}" ${attrs}>${arrowDefs(pf)}<g transform="${orient === 'h' ? ROT_H : ''}">${pitchFull()}${(f.arrows || []).map(a => arrowSvg(a, sc, false, pf)).join('')}${underlay}${items}${overlay}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${boardViewBox(orient, sport)}" class="${cls}" style="background:#16502F;${style}" ${attrs}>${arrowDefs(pf)}<g transform="${orient === 'h' ? rotH(sport) : ''}">${pitchFull(sport)}${(f.arrows || []).map(a => arrowSvg(a, sc, false, pf)).join('')}${underlay}${items}${overlay}</g></svg>`;
 }
-export function drillSvg(d, { cls = '', style = '' } = {}) {
+export function drillSvg(d, { cls = '', style = '' } = {}) {   // d.sport: futsal drills draw a futsal pitch
   const sc = drillScale(d.w, d.h); const pf = newPfx();
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${d.w + 4} ${d.h + 4}" class="${cls}" style="background:#16502F;${style}">${arrowDefs(pf)}${areaBg(d.w, d.h, d.preset)}${(d.arrows || []).map(a => arrowSvg(a, sc, false, pf)).join('')}${(d.items || []).map(it => `<g transform="translate(${it.x} ${it.y}) rotate(${it.r || 0})">${(EQUIP[it.kind] || EQUIP.disc).draw(it, sc)}</g>`).join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${d.w + 4} ${d.h + 4}" class="${cls}" style="background:#16502F;${style}">${arrowDefs(pf)}${areaBg(d.w, d.h, d.preset, d.sport)}${(d.arrows || []).map(a => arrowSvg(a, sc, false, pf)).join('')}${(d.items || []).map(it => `<g transform="translate(${it.x} ${it.y}) rotate(${it.r || 0})">${(EQUIP[it.kind] || EQUIP.disc).draw(it, sc)}</g>`).join('')}</svg>`;
 }
 
 /* ---------- Touch canvas ----------
@@ -192,7 +163,7 @@ export class Canvas {
     const vb = this.viewBoxNow(); this.svg.setAttribute('viewBox', vb);
     // A finger needs about 44 px. Hit circles are at least 22 px in radius on screen whatever the drawing scale.
     const rc = this.svg.getBoundingClientRect(); const vv = vb.split(' '); const pxPer = Math.min((rc.width || 0) / (+vv[2] || 1), (rc.height || 1e9) / (+vv[3] || 1)); const minR = pxPer ? 22 / pxPer : 0; this.minR = minR;
-    const rot = this.o.orient && this.o.orient() === 'h' ? ROT_H : '';
+    const rot = this.o.orient && this.o.orient() === 'h' ? (this.o.rot ? this.o.rot() : rotH()) : '';
     let h = arrowDefs(this.pf) + `<g id="cg" transform="${rot}"><g>${this.o.bg()}</g><g>`;
     (m.arrows || []).forEach(a => h += arrowSvg(a, sc, this.sel === a.id, this.pf));
     if (this.drawing) h += arrowSvg(this.drawing, sc, false, this.pf);

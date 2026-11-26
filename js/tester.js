@@ -1,8 +1,11 @@
 // Test it: a rules engine that moves a defending side against a board, frame by frame, and
 // measures where the play breaks. Nothing is guessed: every finding is a distance, a time or a
-// count on the pitch. Board coordinates are metres on a 68 x 105 pitch, our goal at the bottom
-// (y = 105), so we attack up the screen and their goal is at y = 0.
-import { OPP_SHAPES } from './pitch.js';
+// count on the pitch. Board coordinates are metres on the team's surface (W x L), our goal at the bottom
+// (y = L), so we attack up the screen and their goal is at y = 0. The opponent styles and distances below
+// are calibrated for football (68 x 105); a sport's pack says whether Test it is switched on for it.
+import { pack } from './sports/index.js';
+let W = 68, L = 105, CX = 34;
+const setSurface = sport => { const s = pack(sport).surface; W = s.W; L = s.L; CX = W / 2; };
 import { esc } from './util.js';
 
 export const STYLES = {
@@ -30,7 +33,7 @@ const r1 = n => Math.round(n * 10) / 10;
 export function styleFromMatch(m) {
   const t = (m && m.tags) || {};
   const style = t.press === 'low block' ? 'low' : t.press === 'mid block' ? 'mid' : t.press ? 'high' : 'mid';
-  const f = t.formation === '4-5-1' ? '4-5-1 low block' : OPP_SHAPES[t.formation] ? t.formation : '';
+  const f = t.formation === '4-5-1' ? '4-5-1 low block' : pack().oppShapes[t.formation] ? t.formation : '';
   return { style, shape: f, sharp: t.press === 'individual/unorganised' ? 'steady' : 'sharp' };
 }
 
@@ -44,7 +47,7 @@ function readFrame(f, players) {
   const ballIt = (f.items || []).find(i => i.kind === 'ball');
   let carrier = null;
   if (ballIt) { carrier = us.slice().sort((a, b) => d2(a, ballIt) - d2(b, ballIt))[0] || null; if (carrier && d2(carrier, ballIt) > 3.5) carrier = null; }
-  const ball = ballIt ? { x: ballIt.x, y: ballIt.y } : carrier ? { x: carrier.x, y: carrier.y } : { x: 34, y: 96 };
+  const ball = ballIt ? { x: ballIt.x, y: ballIt.y } : carrier ? { x: carrier.x, y: carrier.y } : { x: CX, y: L - 9 };
   const passes = (f.arrows || []).filter(a => (a.style || 'pass') === 'pass').map(a => {
     const from = us.slice().sort((p, q) => d2(p, { x: a.x1, y: a.y1 }) - d2(q, { x: a.x1, y: a.y1 }))[0];
     const to = us.filter(p => p !== from).sort((p, q) => d2(p, { x: a.x2, y: a.y2 }) - d2(q, { x: a.x2, y: a.y2 }))[0];
@@ -59,8 +62,8 @@ function targets(st, base, fr, prev) {
   const out = outfield(us);
   // The block: shifted towards the ball and squeezed narrow around it.
   const block = base.map(o => {
-    if (o.gk) return { ...o, x: 34 + (ball.x - 34) * .15, y: 4 };
-    let x = o.bx + (ball.x - 34) * .35; x = ball.x + (x - ball.x) * .85;
+    if (o.gk) return { ...o, x: CX + (ball.x - CX) * .15, y: 4 };
+    let x = o.bx + (ball.x - CX) * .35; x = ball.x + (x - ball.x) * .85;
     const y = S.D + (o.by - 17) * (S.F - S.D) / (73 - 17) + (st.style === 'high' ? 0 : (ball.y - 60) * .15);
     return { ...o, x: clampX(x), y: clampY(y) };
   });
@@ -71,7 +74,7 @@ function targets(st, base, fr, prev) {
   if (pressing && free.length) {
     const p1 = free.slice().sort((a, b) => d2(a, ball) - d2(b, ball))[0];
     // Come in on the side that cuts the pass back to the keeper.
-    const gk = us.find(p => p.gk); let dir = gk && fr.carrier && !fr.carrier.gk ? { x: gk.x - ball.x, y: gk.y - ball.y } : { x: 34 - ball.x, y: -1 };
+    const gk = us.find(p => p.gk); let dir = gk && fr.carrier && !fr.carrier.gk ? { x: gk.x - ball.x, y: gk.y - ball.y } : { x: CX - ball.x, y: -1 };
     const n = Math.hypot(dir.x, dir.y) || 1;
     job.set(p1, { x: clampX(ball.x + dir.x / n * PRESS_GAP), y: clampY(ball.y + dir.y / n * PRESS_GAP), press: true });
     if (S.second) {
@@ -81,9 +84,9 @@ function targets(st, base, fr, prev) {
       if (t && p2) job.set(p2, { x: clampX(ball.x + (t.x - ball.x) * .55), y: clampY(ball.y + (t.y - ball.y) * .55), screen: true });
     }
   }
-  // Man-mark the 6: the most central midfielder of ours, tight, wherever she goes.
+  // Man-mark the 6: the most central midfielder of ours, tight, wherever they go.
   if (S.man6) {
-    const six = out.filter(p => p.role === '6' || p.role === 'DM')[0] || out.slice().sort((a, b) => Math.abs(a.x - 34) + Math.abs(a.y - 70) - Math.abs(b.x - 34) - Math.abs(b.y - 70))[0];
+    const six = out.filter(p => p.role === '6' || p.role === 'DM')[0] || out.slice().sort((a, b) => Math.abs(a.x - CX) + Math.abs(a.y - 70) - Math.abs(b.x - CX) - Math.abs(b.y - 70))[0];
     const m = free.filter(o => !job.has(o)).sort((a, b) => (a.lab === '10' ? -1 : 0) - (b.lab === '10' ? -1 : 0) || d2(a, six) - d2(b, six))[0];
     if (six && m) job.set(m, { x: six.x, y: clampY(six.y - 1.6), mark: six.id });
   }
@@ -103,15 +106,16 @@ const outfield = us => us.filter(p => !p.gk);
 // Their starting eleven: the shape drawn on the board if there is one, else the style's shape.
 function baseShape(f, st) {
   const drawn = (f.items || []).filter(i => i.kind === 'opp' || i.kind === 'def');
-  const shape = OPP_SHAPES[st.shape] || OPP_SHAPES[STYLES[st.style].shape];
+  const OS = pack(st.sport).oppShapes; const shape = OS[st.shape] || OS[STYLES[st.style].shape];
   const src = drawn.length >= 6 ? drawn.map((i, k) => ({ lab: i.label || String(k + 1), x: i.x, y: i.y }))
-    : shape.map(([lab, x, y]) => ({ lab, x: 68 - x, y: 105 - y }));
+    : shape.map(([lab, x, y]) => ({ lab, x: W - x, y: L - y }));
   // Positions in their own shape's terms (their back line at 17, forwards at 73) for moving the block.
   const ys = src.filter(o => o.lab !== 'GK').map(o => o.y); const lo = Math.min(...ys), hi = Math.max(...ys);
   return src.map((o, i) => ({ id: 'x' + i, lab: o.lab, gk: o.lab === 'GK' || (drawn.length >= 6 && o.y < 8), bx: o.x, by: hi > lo ? 17 + (o.y - lo) * (73 - 17) / (hi - lo) : 45 }));
 }
 
 export function simulate(board, players, st) {
+  setSurface(st.sport);
   const sp = SHARP[st.sharp] || SHARP.sharp; const maxMove = sp.speed * FRAME_SECS;
   const base = baseShape(board.frames[0] || {}, st);
   let prev = null; const frames = [];
@@ -154,13 +158,13 @@ function check(F, sp, out) {
     if (p.to) targetsPlayed.add(p.to.id);
     const hit = lane(p.a, p.b, p.to); const who = `${p.from ? usName(p.from) : 'the passer'} to ${p.to ? usName(p.to) : 'space'}`;
     if (hit) out.push({ key: 'pass:' + who, type: 'pass', sev: 'serious', frame: k, score: 10 + hit.margin * 4,
-      title: hit.end && p.to ? `Their ${hit.o.lab} gets there before your ${usName(p.to)}` : `The pass from ${who} is cut out`, measure: hit.off <= REACH ? `Their ${hit.o.lab} is already on the line of the pass` : `Their ${hit.o.lab} is ${hit.off} m off the line · ball takes ${hit.tBall} s to get there · she needs ${hit.tThem} s`,
-      q: `What would change so ${p.to ? usName(p.to) : 'she'} can receive?`, draw: { kind: 'cut', a: p.a, b: p.b, o: hit.o.id, P: hit.P },
+      title: hit.end && p.to ? `Their ${hit.o.lab} gets there before your ${usName(p.to)}` : `The pass from ${who} is cut out`, measure: hit.off <= REACH ? `Their ${hit.o.lab} is already on the line of the pass` : `Their ${hit.o.lab} is ${hit.off} m off the line · ball takes ${hit.tBall} s to get there · they need ${hit.tThem} s`,
+      q: `What would change so ${p.to ? usName(p.to) : 'the receiver'} can receive?`, draw: { kind: 'cut', a: p.a, b: p.b, o: hit.o.id, P: hit.P },
       who: { us: [[p.from && p.from.id, 'passes'], [p.to && p.to.id, 'receives']].filter(w => w[0]), them: [[hit.o.id, 'gets there first']], spot: hit.P, spotLab: hit.end ? '' : 'Cut out here' } });
     else if (p.to) {
       const near = them.slice().sort((a, b) => d2(a, p.to) - d2(b, p.to))[0];
       if (near && d2(near, p.to) < 2.6) out.push({ key: 'recv:' + p.to.id, type: 'recv', sev: 'look', frame: k, score: 5,
-        title: `Your ${usName(p.to)} receives with their ${near.lab} on her`, measure: `${r1(d2(near, p.to))} m away when the ball arrives · she has no time to turn`,
+        title: `Your ${usName(p.to)} receives with their ${near.lab} tight`, measure: `${r1(d2(near, p.to))} m away when the ball arrives · no time to turn`,
         q: `How does ${usName(p.to)} get half a yard first: a check away, receiving on the half-turn, or a different target?`, draw: { kind: 'tight', p: p.to.id, o: near.id },
         who: { us: [[p.to.id, 'receives']], them: [[near.id, `${r1(d2(near, p.to))} m away`]], spot: p.to } });
     }
@@ -174,8 +178,8 @@ function check(F, sp, out) {
     }).filter(c => c.near >= 8.5 && c.open && c.dist >= 8 && c.dist <= 45 && (c.p.y < fr.carrier.y - 5 || (pressed && c.p.y <= fr.carrier.y + 12))).sort((a, b) => (a.p.y - b.p.y) - (a.near - b.near) * 2);
     const c = cand[0];
     if (c) out.push({ key: 'free:' + c.p.id, type: 'free', sev: 'look', frame: k, score: 4 + c.near / 10,
-      title: `Your ${usName(c.p)} is free and nobody plays her`, measure: `Nearest opponent ${r1(c.near)} m away · the pass from ${usName(fr.carrier)} is on (${Math.round(c.dist)} m)`,
-      q: `Why isn't ${usName(c.p)} the pass here? Does she need to be seen, or is it the right call to go elsewhere?`, draw: { kind: 'free', p: c.p.id, from: fr.carrier.id },
+      title: `Your ${usName(c.p)} is free and nobody plays the pass`, measure: `Nearest opponent ${r1(c.near)} m away · the pass from ${usName(fr.carrier)} is on (${Math.round(c.dist)} m)`,
+      q: `Why isn't ${usName(c.p)} the pass here? Do they need to be seen, or is it the right call to go elsewhere?`, draw: { kind: 'free', p: c.p.id, from: fr.carrier.id },
       who: { us: [[c.p.id, `free, ${Math.round(c.near)} m clear`], [fr.carrier.id, 'on the ball']], them: [], spot: c.p } });
   }
   // 3. Outnumbered around the ball.
@@ -188,9 +192,9 @@ function check(F, sp, out) {
   if (ball.y < 78) {
     const back = us.filter(p => !p.gk && p.y > ball.y + 2).length; const fwd = them.filter(o => o.y > ball.y - 3).length;
     if (fwd > back) out.push({ key: 'rest', type: 'rest', sev: back < fwd - 1 || back <= 1 ? 'serious' : 'look', frame: k, score: 7 + (fwd - back) * 2,
-      title: `If we lose it here: ${back} of ours v ${fwd} of theirs behind the ball`, measure: `Rest defence, our keeper not counted · ${Math.round(105 - ball.y)} m to our goal`,
+      title: `If we lose it here: ${back} of ours v ${fwd} of theirs behind the ball`, measure: `Rest defence, our keeper not counted · ${Math.round(L - ball.y)} m to our goal`,
       q: 'Who stays back while we attack, and where do they stand?', draw: { kind: 'rest', y: ball.y, lab: `${back} v ${fwd} behind the ball` },
-      who: { us: us.filter(p => !p.gk && p.y > ball.y + 2).map(p => [p.id, '']), them: them.filter(o => o.y > ball.y - 3).map(o => [o.id, '']), spot: { x: 34, y: Math.min(100, ball.y + 8) } } });
+      who: { us: us.filter(p => !p.gk && p.y > ball.y + 2).map(p => [p.id, '']), them: them.filter(o => o.y > ball.y - 3).map(o => [o.id, '']), spot: { x: CX, y: Math.min(100, ball.y + 8) } } });
   }
   // 5. The gap between our defence and midfield.
   const of = us.filter(p => !p.gk).sort((a, b) => b.y - a.y);
@@ -213,7 +217,8 @@ function merge(list) {
 // What goes on the pitch, in board coordinates. Two layers: under our players (their players and
 // shaded areas, so our numbers always show) and over them (lines, rings, the numbered markers).
 // focus: one finding alone, with everything else dimmed and the players involved labelled.
-export function overlaySvg(F, findings, { focus = null, t = 1, orient = 'v', sc = 2.6, numbers = null } = {}) {
+export function overlaySvg(F, findings, { focus = null, t = 1, orient = 'v', sc = 2.6, numbers = null, sport = null } = {}) {
+  setSurface(sport);
   const H = orient === 'h';
   const rot = H ? ' rotate(-90)' : '';
   // A move in screen terms (right, down) as a move on the board.
@@ -229,9 +234,9 @@ export function overlaySvg(F, findings, { focus = null, t = 1, orient = 'v', sc 
   // Labels are laid out at the end so they never cover each other, a lit-up player, or leave the pitch.
   const req = [];
   const pill = (x, y, s, col = '#FFD34D', anchorR = 1.5) => { req.push({ x, y, s, col, anchorR }); return ''; };
-  const toS = (x, y) => H ? { x: 105 - y, y: x } : { x, y };
-  const toB = (sx, sy) => H ? { x: sy, y: 105 - sx } : { x: sx, y: sy };
-  const SW = H ? 105 : 68, SH = H ? 68 : 105;
+  const toS = (x, y) => H ? { x: L - y, y: x } : { x, y };
+  const toB = (sx, sy) => H ? { x: sy, y: L - sx } : { x: sx, y: sy };
+  const SW = H ? L : W, SH = H ? W : L;
   const layout = (avoid) => {
     const placed = []; let out = '';
     const fs = sc * .74, ph = sc * 1.45;
@@ -256,8 +261,8 @@ export function overlaySvg(F, findings, { focus = null, t = 1, orient = 'v', sc 
   shown.forEach(f => {
     const g = f.draw;
     if (g.kind === 'zone') under += `<circle cx="${g.c.x}" cy="${g.c.y}" r="${g.r}" fill="#E4572E" fill-opacity=".16"/>`, marks += `<circle cx="${g.c.x}" cy="${g.c.y}" r="${g.r}" fill="none" stroke="#E4572E" stroke-width="${sc * .2}" stroke-dasharray="${sc * .6} ${sc * .45}"/>` + (focus ? pill(g.c.x, g.c.y - g.r, g.lab + ' within 15 m', '#E4572E', .2) : '');
-    if (g.kind === 'rest') under += `<rect x="-3" y="${g.y}" width="74" height="${108 - g.y}" fill="#E4572E" fill-opacity=".12"/>`, marks += `<line x1="0" y1="${g.y}" x2="68" y2="${g.y}" stroke="#E4572E" stroke-width="${sc * .22}" stroke-dasharray="${sc * .8} ${sc * .5}"/>` + (focus ? pill(34, g.y + 2.5, g.lab, '#E4572E', .2) : '');
-    if (g.kind === 'gap') marks += `<path d="M${g.x} ${g.y1} L${g.x + 1.6} ${g.y1} L${g.x + 1.6} ${g.y2} L${g.x} ${g.y2}" fill="none" stroke="#FFB27F" stroke-width="${sc * .28}"/>` + T(Math.min(64, g.x + 4.5), (g.y1 + g.y2) / 2, Math.round(g.y1 - g.y2) + ' m', { fill: '#FFB27F', size: .9 });
+    if (g.kind === 'rest') under += `<rect x="-3" y="${g.y}" width="${W + 6}" height="${L + 3 - g.y}" fill="#E4572E" fill-opacity=".12"/>`, marks += `<line x1="0" y1="${g.y}" x2="${W}" y2="${g.y}" stroke="#E4572E" stroke-width="${sc * .22}" stroke-dasharray="${sc * .8} ${sc * .5}"/>` + (focus ? pill(CX, g.y + 2.5, g.lab, '#E4572E', .2) : '');
+    if (g.kind === 'gap') marks += `<path d="M${g.x} ${g.y1} L${g.x + 1.6} ${g.y1} L${g.x + 1.6} ${g.y2} L${g.x} ${g.y2}" fill="none" stroke="#FFB27F" stroke-width="${sc * .28}"/>` + T(Math.min(W - 4, g.x + 4.5), (g.y1 + g.y2) / 2, Math.round(g.y1 - g.y2) + ' m', { fill: '#FFB27F', size: .9 });
     if (g.kind === 'cut') { const o = oppAt(g.o);
       marks += `<line x1="${g.a.x}" y1="${g.a.y}" x2="${g.b.x}" y2="${g.b.y}" stroke="#fff" stroke-width="${sc * .3}" stroke-dasharray="${sc * .7} ${sc * .45}" opacity="${focus ? 1 : 0}"/>`;
       if (o) marks += `<line x1="${o.x}" y1="${o.y}" x2="${g.P.x}" y2="${g.P.y}" stroke="#E4572E" stroke-width="${sc * .34}"/>`;
@@ -270,7 +275,7 @@ export function overlaySvg(F, findings, { focus = null, t = 1, orient = 'v', sc 
     if (focus && f.who) {
       const ourLit = f.who.us.map(([id]) => usAt(id)).filter(Boolean);
       f.who.them.forEach(([id, l]) => { let o = oppAt(id); if (o) {
-        // Standing on one of ours: draw her just beside, with a line to where she really is, so both show.
+        // Standing on one of ours: draw them just beside, with a line to where they really are, so both show.
         const near = ourLit.find(p => d2(p, o) < sc * 2.2);
         if (near) { const dx = o.x - near.x, dy = o.y - near.y, n = Math.hypot(dx, dy) || 1; const at = { x: near.x + dx / n * sc * 2.4, y: near.y + dy / n * sc * 2.4 };
           lit += `<line x1="${o.x}" y1="${o.y}" x2="${at.x}" y2="${at.y}" stroke="#FFD34D" stroke-width="${sc * .15}"/>`; o = { ...o, ...at }; }
@@ -287,6 +292,6 @@ export function overlaySvg(F, findings, { focus = null, t = 1, orient = 'v', sc 
   const avoid = [];
   drawnAt.forEach(p => { const c = toS(p.x, p.y); avoid.push({ x: c.x, y: c.y, r: sc * 1.5 }); });
   tags = layout(avoid);
-  const veil = focus ? `<rect x="-6" y="-6" width="80" height="117" fill="#0B0F19" fill-opacity=".58"/>` : '';
+  const veil = focus ? `<rect x="-6" y="-6" width="${W + 12}" height="${L + 12}" fill="#0B0F19" fill-opacity=".58"/>` : '';
   return { under: `<g class="testlayer">${under}</g>`, over: `<g class="testmarks">${veil}${focus ? under.replace(/<g transform[^]*$/, '') : ''}${marks}${lit}${litOpp}${tags}${nums}</g>` };
 }

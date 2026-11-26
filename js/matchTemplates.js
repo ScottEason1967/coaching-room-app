@@ -21,7 +21,7 @@ export const MATCH_TEMPLATES = [
     tips: ['Match the detail to the level: a senior side can take formations, unit work and scenarios.', 'Build the targets from what you practised this week, then reflect on them after the game.'],
     fills: {
       whatIf: 'We score early: \nWe concede early: \nWe go down to ten: \nLeading with 15 to go: \nChasing with 15 to go: ',
-      targets: 'From this week’s training, the team: \nIndividual targets (who, and what she will try): \n- \n- ',
+      targets: 'From this week’s training, the team: \nIndividual targets (who, and what they will try): \n- \n- ',
       subs: 'Game-changers: who comes on, when (minute or trigger) and to do what: \n- \n- '
     }
   },

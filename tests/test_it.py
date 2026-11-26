@@ -45,7 +45,7 @@ async def main():
             for sharp in ['steady', 'sharp', 'ruthless']:
                 r = await pg.evaluate(SIM, [bid, style, sharp])
                 for f in r['findings']:
-                    m = re.search(r'ball takes ([\d.]+) s.*needs ([\d.]+) s', f['measure'])
+                    m = re.search(r'ball takes ([\d.]+) s.*needs? ([\d.]+) s', f['measure'])
                     if f['type'] == 'pass' and m and float(m.group(2)) > float(m.group(1)): ok = False; print('   inconsistent:', style, sharp, f)
         check('every pass they get to: the numbers show them arriving before the ball', ok)
         st = await pg.evaluate(SIM, [bid, 'high', 'steady']); ru = await pg.evaluate(SIM, [bid, 'high', 'ruthless'])

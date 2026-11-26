@@ -2,7 +2,8 @@
 import * as S from '../store.js';
 import { PHASES } from '../store.js';
 import { esc, icon, uid, clone, actions, sheet, closeSheet, confirmSheet, toast, debounce, shareFile, fmtAgo } from '../util.js';
-import { Canvas, FORMATIONS, OPP_SHAPES, BOARD_SC, boardItem, pitchFull, frameSvg, boardViewBox, ARROWS, svgToPng } from '../pitch.js';
+import { Canvas, boardItem, pitchFull, frameSvg, boardViewBox, ARROWS, svgToPng } from '../pitch.js';
+import { pack, aspect, rotH } from '../sports/index.js';
 import { printBoard } from '../print.js';
 import { testSheet } from './test.js';
 import { shareSheet } from './sharing.js';
@@ -12,31 +13,33 @@ import { saveBoardSketch } from './sketch.js';
 const PHONE = () => matchMedia('(max-width:899px)').matches;
 export const BOARD_TYPES = { shape: 'Shape', phase: 'Phase of play', setpiece: 'Set piece' };
 export const BOARD_LABEL = t => ({ ...BOARD_TYPES, sketch: 'Sketch' })[t] || 'Board';
-const SIMILAR = { GK: ['GK'], RB: ['RB', 'FB', 'RWB'], LB: ['LB', 'FB', 'LWB'], CB: ['CB'], '6': ['6', 'DM', 'CM'], '8': ['8', 'CM', '10'], RW: ['RW', 'W', 'RM'], LW: ['LW', 'W', 'LM'], CF: ['CF', 'ST', '9'], ST: ['ST', 'CF'], CM: ['CM', '8', '6'], DM: ['DM', '6', 'CM'], RM: ['RM', 'RW', 'W'], LM: ['LM', 'LW', 'W'], '10': ['10', '8', 'CM'], RAM: ['RW', '10', 'W'], LAM: ['LW', '10', 'W'], RWB: ['RB', 'RWB', 'FB'], LWB: ['LB', 'LWB', 'FB'] };
 
 // Best guess at an XI for a formation from player positions. Joe can swap anyone.
 export function autoXI(T, formation, prefer) {
   const ps = prefer && prefer.length ? prefer.map(S.get).filter(Boolean) : S.players(T);
   const pool = ps.slice(); const used = new Set();
-  const f = FORMATIONS[formation] || FORMATIONS['4-3-3 (6 + two 8s)'];
+  const P = pack(S.get(T));
+  const f = P.systems[formation] || P.systems[P.defaultSystem];
   const pick = role => {
-    for (const pos of (SIMILAR[role] || [role])) { const p = pool.find(x => !used.has(x.id) && (x.pos === pos || x.pos2 === pos)); if (p) return p; }
+    for (const pos of (P.similar[role] || [role])) { const p = pool.find(x => !used.has(x.id) && (x.pos === pos || x.pos2 === pos)); if (p) return p; }
     return pool.find(x => !used.has(x.id) && (role === 'GK' ? true : x.pos !== 'GK'));
   };
   return f.map(([role, x, y], i) => { const p = pick(role); if (p) used.add(p.id); return { id: 'u' + i, kind: 'us', pid: p ? p.id : null, role, x, y }; });
 }
 
-// Eleven opponents in a shape, attacking down the screen. Positions (CB, ST…) on them unless asked for numbers.
-const OPP_NAME = f => f.replace(' (6 + two 8s)', '').replace(' (block)', ' low block');
-export function oppItems(shape, positions = true) {
-  const c = OPP_SHAPES[shape] || FORMATIONS[shape] || OPP_SHAPES[OPP_NAME(shape)] || [];
-  return c.map((p, i) => ({ id: 'o' + i, kind: 'opp', label: positions ? p[0] : String(i + 1), x: 68 - p[1], y: 105 - p[2] }));
+// The opposition in a shape, attacking down the screen. Positions (CB, ST…) on them unless asked for numbers.
+// sport: a team record or sport id (football if none).
+export function oppItems(shape, positions = true, sport = null) {
+  const P = pack(sport); const { W, L } = P.surface;
+  const c = P.oppShapes[shape] || P.systems[shape] || P.oppShapes[P.oppName(shape)] || [];
+  return c.map((p, i) => ({ id: 'o' + i, kind: 'opp', label: positions ? p[0] : String(i + 1), x: W - p[1], y: L - p[2] }));
 }
-const oppOptions = sel => Object.keys(OPP_SHAPES).map(f => `<option value="${esc(f)}" ${f === sel ? 'selected' : ''}>${esc(f)}</option>`).join('');
+const oppOptions = (sel, sport) => Object.keys(pack(sport).oppShapes).map(f => `<option value="${esc(f)}" ${f === sel ? 'selected' : ''}>${esc(f)}</option>`).join('');
 
 export function newBoardFrame(T, formation, withOpp) {
-  const items = autoXI(T, formation).concat([{ id: 'b', kind: 'ball', x: 34, y: 96 }]);
-  if (withOpp) items.push(...oppItems(withOpp));
+  const t = S.get(T); const [bx, by] = pack(t).surface.ball;
+  const items = autoXI(T, formation).concat([{ id: 'b', kind: 'ball', x: bx, y: by }]);
+  if (withOpp) items.push(...oppItems(withOpp, true, t));
   return { id: uid(), name: 'Frame 1', phase: '', notes: '', items, arrows: [], oppShape: withOpp || '' };
 }
 
@@ -45,8 +48,8 @@ export function newBoardSheet(T, onMade) {
   const el = sheet(`<div class="stack"><div class="h2">New board</div>
     <label class="field"><span>Name</span><input type="text" id="nbN" placeholder="e.g. Corner for: inswinger" autofocus></label>
     <div class="field"><span>Type</span><div class="seg" id="nbT">${Object.entries(BOARD_TYPES).map(([k, l], i) => `<button data-v="${k}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div></div>
-    <label class="field"><span>Our shape</span><select id="nbF">${Object.keys(FORMATIONS).map(f => `<option ${f === t.formation ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
-    <label class="field"><span>Opposition</span><select id="nbO"><option value="">None for now</option>${oppOptions('')}</select></label>
+    <label class="field"><span>Our shape</span><select id="nbF">${Object.keys(pack(t).systems).map(f => `<option ${f === t.formation ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+    <label class="field"><span>Opposition</span><select id="nbO"><option value="">None for now</option>${oppOptions('', t)}</select></label>
     <div class="row" style="justify-content:flex-end"><button class="btn" id="nbC">Cancel</button><button class="btn pri" id="nbM">Create</button></div></div>`);
   let type = 'shape';
   el.querySelectorAll('#nbT button').forEach(b => b.onclick = () => { type = b.dataset.v; el.querySelectorAll('#nbT button').forEach(x => x.classList.toggle('on', x === b)); });
@@ -61,7 +64,7 @@ export function boardList(el, params, ctx) {
   const T = S.team().id; ctx.setTop({ title: 'Boards' });
   const bs = S.boards(T); const pm = S.playerMap(T);
   el.innerHTML = `<div class="stack"><div class="row between"><div><div class="h1">Tactics board</div><div class="small muted" style="margin-top:4px">Shapes, phases and set pieces for ${esc(S.team().name)}</div></div><button class="btn pri" data-act="new">${icon('plus')}New board</button></div>
-    ${bs.length ? `<div class="grid3">${bs.map(b => `<a class="card link stack tight" href="#/board/${b.id}" style="text-decoration:none;display:flex">${frameSvg(b.frames[0] || { items: [], arrows: [] }, pm, { orient: 'h', style: 'width:100%;height:auto;border-radius:12px' })}
+    ${bs.length ? `<div class="grid3">${bs.map(b => `<a class="card link stack tight" href="#/board/${b.id}" style="text-decoration:none;display:flex">${frameSvg(b.frames[0] || { items: [], arrows: [] }, pm, { sport: S.get(b.team), orient: 'h', style: 'width:100%;height:auto;border-radius:12px' })}
       <div class="row between nowrap"><span class="h3">${esc(b.name)}</span><span class="pill ${b.type === 'setpiece' ? 'lamp' : 'grey'}">${BOARD_LABEL(b.type)}</span></div><span class="tiny muted">${b.frames.length} frame${b.frames.length === 1 ? '' : 's'} · edited ${fmtAgo(b.upd)}${b.sharePlayers ? ' · on player pages' : ''}</span></a>`).join('')}</div>`
     : `<div class="empty">No boards yet. Start with your base shape, then add frames for build-up, pressing and set pieces.</div>`}</div>`;
   actions(el, { new: () => newBoardSheet(T) });
@@ -81,7 +84,7 @@ const toolIcon = (k) => {
 export default function boardView(el, [id], ctx) {
   const b = S.get(id);
   if (!b) { ctx.setTop({ back: '#/sketch', title: 'Board' }); el.innerHTML = '<div class="empty">This board has been deleted.</div>'; return; }
-  const T = b.team;
+  const T = b.team; const team = S.get(T); const PK = pack(team); const SURF = PK.surface;
   let fi = Math.min(+(S.meta()['frame:' + id] || 0), b.frames.length - 1); if (fi < 0) fi = 0;
   if (!b.frames.length) b.frames.push(newBoardFrame(T, S.get(T).formation));
   const fr = () => b.frames[fi];
@@ -102,7 +105,7 @@ export default function boardView(el, [id], ctx) {
         <div class="pitchwrap" style="display:flex;justify-content:center;background:transparent"><svg class="pitch" id="pitch" role="img" aria-label="Tactics board"></svg></div>
         <div class="row" style="gap:8px">
           <button class="btn sm" data-act="undo" id="undoB" disabled>${icon('rotate', 'style="transform:scaleX(-1)"')}Undo</button>
-          <button class="btn sm pri" data-act="test" id="testB">${icon('analysis')}Test it</button>
+          ${PK.testIt ? `<button class="btn sm pri" data-act="test" id="testB">${icon('analysis')}Test it</button>` : ''}
           <button class="btn sm" data-act="play">${icon('play')}Play</button>
           <button class="btn sm" data-act="orient">${icon('rotate')}<span id="oLab"></span></button>
           <button class="btn sm" data-act="shape">${icon('squad')}Shapes</button>
@@ -136,14 +139,15 @@ export default function boardView(el, [id], ctx) {
   const svg = el.querySelector('#pitch');
   const sizePitch = () => {
     const h = O() === 'h';
-    svg.style.aspectRatio = h ? '113/74' : '74/113';
-    svg.style.width = `min(100%, calc((100dvh - ${PHONE() ? 430 : 200}px) * ${h ? '113/74' : '74/113'}))`;
+    const ar = aspect(team, h ? 'h' : 'v');
+    svg.style.aspectRatio = String(ar);
+    svg.style.width = `min(100%, calc((100dvh - ${PHONE() ? 430 : 200}px) * ${ar}))`;
     el.querySelector('#oLab').textContent = h ? 'Upright' : 'Sideways';
   };
   let pm = S.playerMap(T);
   const cv = new Canvas(svg, {
-    model: () => fr(), size: () => [68, 105], bg: pitchFull, scale: () => BOARD_SC,
-    viewBox: () => boardViewBox(O()), orient: O,
+    model: () => fr(), size: () => [SURF.W, SURF.L], bg: () => pitchFull(team), scale: () => SURF.sc,
+    viewBox: () => boardViewBox(O(), team), orient: O, rot: () => rotH(team),
     drawItem: (it, sc) => boardItem(it, sc, pm),
     newItem: (kind, x, y) => {
       const it = { id: uid(), kind, x, y };
@@ -162,7 +166,7 @@ export default function boardView(el, [id], ctx) {
   setTool('select');
 
   function renderFrames() {
-    el.querySelector('#frames').innerHTML = b.frames.map((f, i) => `<button class="frame ${i === fi ? 'on' : ''}" data-f="${i}">${frameSvg(f, pm, { orient: 'h' })}<span>${i + 1}. ${esc(f.name || 'Frame')}</span></button>`).join('')
+    el.querySelector('#frames').innerHTML = b.frames.map((f, i) => `<button class="frame ${i === fi ? 'on' : ''}" data-f="${i}">${frameSvg(f, pm, { orient: 'h', sport: team })}<span>${i + 1}. ${esc(f.name || 'Frame')}</span></button>`).join('')
       + `<button class="frame" data-act="addFrame" style="align-items:center;justify-content:center;min-height:120px">${icon('plus', 'style="width:22px;height:22px"')}<span>Next frame</span></button>`;
     el.querySelectorAll('[data-f]').forEach(x => x.onclick = () => selectFrame(+x.dataset.f));
     oppDropdown();
@@ -172,8 +176,8 @@ export default function boardView(el, [id], ctx) {
   function oppMoved() {
     return b.frames.some(f => {
       const o = f.items.filter(i => i.kind === 'opp'); if (!o.length) return false;
-      if (!OPP_SHAPES[f.oppShape]) return true;
-      const ref = oppItems(f.oppShape);
+      if (!PK.oppShapes[f.oppShape]) return true;
+      const ref = oppItems(f.oppShape, true, team);
       return o.length !== ref.length || o.some(i => { const r = ref.find(x => x.id === i.id); return !r || Math.abs(r.x - i.x) > .5 || Math.abs(r.y - i.y) > .5; });
     });
   }
@@ -181,7 +185,7 @@ export default function boardView(el, [id], ctx) {
     const had = b.frames.some(f => f.items.some(i => i.kind === 'opp'));
     if (had && oppMoved() && !await confirmSheet(v ? 'Reset the opponents on every frame?' : 'Take the opponents off every frame?',
       `You have moved opponents on ${b.frames.length > 1 ? 'some frames' : 'this board'}. ${v ? 'They will all go back into a ' + v + ' on every frame.' : 'Those moves will be lost.'}`, v ? 'Reset them' : 'Take them off')) { oppDropdown(); return false; }
-    b.frames.forEach(f => { f.items = f.items.filter(i => i.kind !== 'opp').concat(v ? oppItems(v, positions) : []); f.oppShape = v; });
+    b.frames.forEach(f => { f.items = f.items.filter(i => i.kind !== 'opp').concat(v ? oppItems(v, positions, team) : []); f.oppShape = v; });
     cv.o.changed(); cv.render(); oppDropdown(); renderFrames();
     toast(v ? `Opponents in a ${v} on every frame` : 'Opponents taken off every frame');
     return true;
@@ -190,8 +194,8 @@ export default function boardView(el, [id], ctx) {
   function oppDropdown() {
     const sel = el.querySelector('#oppSel'); if (!sel) return;
     const f = fr(), on = f.items.some(i => i.kind === 'opp');
-    const cur = on ? (f.oppShape && OPP_SHAPES[f.oppShape] ? f.oppShape : '_custom') : '';
-    sel.innerHTML = `<option value="">None</option>${cur === '_custom' ? '<option value="_custom" selected>On the board (placed by hand)</option>' : ''}${oppOptions(cur)}`;
+    const cur = on ? (f.oppShape && PK.oppShapes[f.oppShape] ? f.oppShape : '_custom') : '';
+    sel.innerHTML = `<option value="">None</option>${cur === '_custom' ? '<option value="_custom" selected>On the board (placed by hand)</option>' : ''}${oppOptions(cur, team)}`;
     sel.value = cur;
     sel.onchange = () => { const v = sel.value; if (v === '_custom') return; setOppAll(v); };
   }
@@ -244,7 +248,7 @@ export default function boardView(el, [id], ctx) {
       const p = S.get(it.pid);
       box.innerHTML = `<div class="row nowrap"><span class="badge-num">${esc(p ? p.num : '?')}</span><div class="grow"><div class="h3">${esc(p ? p.name : 'Unassigned')}</div><div class="tiny muted">${esc(p ? p.pos : it.role || '')}</div></div></div>
         <label class="field"><span>Swap for</span><select id="swap"><option value="">Choose a player</option>${S.players(T).filter(x => x.id !== it.pid).map(x => `<option value="${x.id}">${esc(x.num)} · ${esc(x.name)}${x.pos ? ` (${esc(x.pos)})` : ''}${onPitch.has(x.id) ? ' · on pitch' : ''}</option>`).join('')}</select></label>
-        <p class="tiny muted" style="margin:0">Swapping changes every frame of this board. If she’s already on, the two swap places.</p>
+        <p class="tiny muted" style="margin:0">Swapping changes every frame of this board. If they’re already on, the two swap places.</p>
         <button class="btn sm" data-act="rm">${icon('x')}Take off the pitch</button>${benchHtml}`;
       box.querySelector('#swap').onchange = e => {
         const nid = e.target.value; if (!nid) return; const oid = it.pid;
@@ -262,7 +266,7 @@ export default function boardView(el, [id], ctx) {
     box.querySelectorAll('[data-bench]').forEach(x => x.onclick = () => {
       const f2 = fr(); const n = f2.items.filter(i => i.kind === 'us').length;
       if (n >= 11 && !confirm('There are already 11 on the pitch. Add another anyway?')) return;
-      f2.items.push({ id: uid(), kind: 'us', pid: x.dataset.bench, x: 34 + (Math.random() * 10 - 5), y: 60 });
+      f2.items.push({ id: uid(), kind: 'us', pid: x.dataset.bench, x: PK.surface.bench[0] + (Math.random() - .5) * SURF.W * .15, y: PK.surface.bench[1] });
       cv.o.changed(); cv.render(); renderInsp();
     });
   }
@@ -335,18 +339,18 @@ export default function boardView(el, [id], ctx) {
     const chip = (attr, f, on) => `<button class="btn sm ${on ? 'on' : ''}" ${attr}="${esc(f)}" style="min-width:76px">${esc(f.replace(' (6 + two 8s)', '').replace(' (block)', ' block'))}</button>`;
     const hasOpp = fr().items.some(i => i.kind === 'opp');
     const s = sheet(`<div class="stack"><div class="h2">Shapes</div>
-      <div class="stack tight"><div class="label">Opponents: one tap puts all eleven on every frame</div>
-        <div class="row" style="gap:8px;flex-wrap:wrap" id="oppShapes">${Object.keys(OPP_SHAPES).map(f => chip('data-opp', f, false)).join('')}</div>
+      <div class="stack tight"><div class="label">Opponents: one tap puts all ${PK.players} on every frame</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap" id="oppShapes">${Object.keys(PK.oppShapes).map(f => chip('data-opp', f, false)).join('')}</div>
         <div class="row" style="gap:8px"><label class="check small"><input type="checkbox" id="sOpos" checked> Show positions (CB, ST…) on them</label></div>
         ${hasOpp ? '<button class="btn sm danger" id="sOclr" style="align-self:flex-start">Take the opponents off</button>' : ''}</div>
       <div class="stack tight" style="border-top:1px solid var(--line);padding-top:12px"><div class="label">Our team</div>
-        <div class="row" style="gap:8px;flex-wrap:wrap" id="usShapes">${Object.keys(FORMATIONS).map(f => chip('data-us', f, f === t.formation)).join('')}</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap" id="usShapes">${Object.keys(PK.systems).map(f => chip('data-us', f, f === t.formation)).join('')}</div>
         <p class="tiny muted" style="margin:0">Keeps the same players on the pitch where it can and moves them into position. Arrows and the ball stay.</p></div>
       <p class="tiny muted" style="margin:0">Opponents go on every frame. Our team’s shape changes this frame only. Put the shapes on first, then use <b>Next frame</b> to show the movement.</p>
       <button class="btn" id="sX">Close</button></div>`);
     s.querySelectorAll('[data-us]').forEach(btn => btn.onclick = () => {
       const f = fr(); const cur = f.items.filter(i => i.kind === 'us').map(i => i.pid).filter(Boolean);
-      const xi = autoXI(T, btn.dataset.us, cur.length >= 11 ? cur : null);
+      const xi = autoXI(T, btn.dataset.us, cur.length >= PK.players ? cur : null);
       f.items = f.items.filter(i => i.kind !== 'us').concat(xi); cv.o.changed(); cv.render(); closeSheet(); renderInsp();
     });
     s.querySelectorAll('[data-opp]').forEach(btn => btn.onclick = () => { const pos = s.querySelector('#sOpos').checked; closeSheet(); setOppAll(btn.dataset.opp, pos); });

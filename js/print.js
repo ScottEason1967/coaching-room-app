@@ -20,7 +20,7 @@ const teamName = T => esc((S.get(T) || {}).name || '');
 
 export function boardHtml(b, pm) {
   return b.frames.map((f, i) => `<div class="avoid" style="margin-bottom:5mm"><h2>${i + 1}. ${esc(f.name || 'Frame')}${f.phase ? ' · ' + PHASES[f.phase].lab : ''}</h2>
-    <table><tr><td style="width:62%;border:0;padding:0">${frameSvg(f, pm, { style: 'width:100%;max-height:120mm' })}</td><td style="border:0">${nl2br(f.notes)}</td></tr></table></div>`).join('');
+    <table><tr><td style="width:62%;border:0;padding:0">${frameSvg(f, pm, { sport: S.get(b.team), style: 'width:100%;max-height:120mm' })}</td><td style="border:0">${nl2br(f.notes)}</td></tr></table></div>`).join('');
 }
 export function printBoard(b) {
   doPrint(head(b.name, `${teamName(b.team)} · ${b.frames.length} frame${b.frames.length === 1 ? '' : 's'}`, b.team) + boardHtml(b, S.playerMap(b.team)));

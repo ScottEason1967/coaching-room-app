@@ -12,6 +12,8 @@ export const onStatus = fn => subs.add(fn);
 const emit = () => subs.forEach(f => { try { f(st); } catch (e) {} });
 export const status = () => st;
 export const configured = () => !!(cfg.url && cfg.anonKey);
+// Tests only: start a device with the Thornaby example data even though an account is in use.
+export const exampleData = () => !!cfg.exampleData;
 export const signedIn = () => !!user;
 export const email = () => user ? user.email : '';
 export const client = () => sb;

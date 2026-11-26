@@ -3,6 +3,7 @@ import * as S from '../store.js';
 import { esc, icon, actions, sheet, closeSheet, debounce, fmtD, today, toast } from '../util.js';
 import { frameSvg } from '../pitch.js';
 import { STYLES, SHARP, simulate, overlaySvg, styleFromMatch } from '../tester.js';
+import { pack } from '../sports/index.js';
 
 const KEY = id => 'test:' + id;
 // Matches coming up with something in their opposition file to test against.
@@ -51,9 +52,10 @@ export function testSheet(b, { onRun } = {}) {
 export default function testView(el, [id], ctx) {
   const b = S.get(id);
   if (!b || b.del) { ctx.setTop({ back: '#/sketch', title: 'Test it' }); el.innerHTML = '<div class="empty">This board has been deleted.</div>'; return; }
+  if (!pack(S.get(b.team)).testIt) { ctx.setTop({ back: '#/board/' + id, backLabel: 'Board', title: 'Test it' }); el.innerHTML = `<div class="empty" id="testOff">Test it is set up for football so far. ${esc(pack(S.get(b.team)).name)} is coming.</div>`; return; }
   const set = S.meta()[KEY(id)];
   if (!set) { ctx.setTop({ back: '#/board/' + id, title: 'Test: ' + b.name }); el.innerHTML = `<div class="empty">Pick who to test it against. <button class="btn pri" data-act="pick">Choose</button></div>`; actions(el, { pick: () => testSheet(b, { onRun: () => ctx.refresh() }) }); testSheet(b, { onRun: () => ctx.refresh() }); return; }
-  const st = resolveTest(b, set);
+  const st = { ...resolveTest(b, set), sport: S.get(b.team) };
   const pm = S.playerMap(b.team);
   const R = simulate(b, pm, st);
   const n = R.frames.length; const ser = R.findings.filter(f => f.sev === 'serious'); const look = R.findings.filter(f => f.sev !== 'serious');
@@ -65,8 +67,8 @@ export default function testView(el, [id], ctx) {
   let fi = Math.min(+(S.meta()['testFrame:' + id] || 0), n - 1); let focus = null; let anim = null;
   const orient = () => (innerWidth >= 700 && innerWidth > innerHeight) ? 'h' : 'v';
   const pitch = (t = 1) => { const F = R.frames[fi];
-    return frameSvg(b.frames[fi], pm, { orient: orient(), cls: 'pitch', style: 'width:100%;height:auto;border-radius:14px;display:block', attrs: 'id="testPitch" role="img" aria-label="Pitch with the opponent"',
-      hide: it => it.kind === 'opp' || it.kind === 'def', ...(o => ({ underlay: o.under, overlay: o.over }))(overlaySvg(F, R.findings, { focus, t, orient: orient(), numbers })) }); };
+    return frameSvg(b.frames[fi], pm, { sport: S.get(b.team), orient: orient(), cls: 'pitch', style: 'width:100%;height:auto;border-radius:14px;display:block', attrs: 'id="testPitch" role="img" aria-label="Pitch with the opponent"',
+      hide: it => it.kind === 'opp' || it.kind === 'def', ...(o => ({ underlay: o.under, overlay: o.over }))(overlaySvg(F, R.findings, { focus, t, orient: orient(), numbers, sport: S.get(b.team) })) }); };
   const numbers = new Map(R.findings.map((f, i) => [f.key, i + 1]));
   const usById = new Map(R.frames.flatMap(F => F.fr.us.map(p => [p.id, p])));
   const oppById = new Map(R.frames.flatMap(F => F.opp.map(o => [o.id, o])));

@@ -2,7 +2,8 @@
 import * as S from '../store.js';
 import { PHASES, PHASE_KEYS, DRILL_TYPES, INTERVENTIONS, CORNERS, DIRECTION } from '../store.js';
 import { esc, icon, uid, clone, bindFields, actions, debounce, confirmSheet, toast, sheet, closeSheet, shareFile, fmtD } from '../util.js';
-import { Canvas, EQUIP, ARROWS, AREAS, CONE_COLOURS, areaBg, drillScale, svgToPng } from '../pitch.js';
+import { Canvas, EQUIP, ARROWS, CONE_COLOURS, areaBg, drillScale, svgToPng } from '../pitch.js';
+import { pack, sportId } from '../sports/index.js';
 import { drillChallenges, box, chalJump, paintChal } from '../challenges.js';
 import { printDrill } from '../print.js';
 import { saveDrillSketch } from './sketch.js';
@@ -18,11 +19,14 @@ const kitIcon = k => {
 };
 
 export function newDrill(fields = {}) {
-  return S.create('drill', null, { name: 'New drill', type: 'Skill (opposed)', area: 'box20', preset: 'box20', w: 20, h: 20, items: [], arrows: [], objective: '', links: {}, corners: {}, interventions: [], org: '', how: '', points: '', prog: '', reg: '', players: '', minutes: 15, ...fields });
+  // A drill belongs to the coach, not a team, so it carries its own sport (from the team in use).
+  const sport = sportId(S.team()); const A = pack(sport).areas; const k0 = A.box20 ? 'box20' : 'box10';
+  return S.create('drill', null, { name: 'New drill', type: 'Skill (opposed)', sport, area: k0, preset: k0, w: A[k0][1], h: A[k0][2], items: [], arrows: [], objective: '', links: {}, corners: {}, interventions: [], org: '', how: '', points: '', prog: '', reg: '', players: '', minutes: 15, ...fields });
 }
 
 export default function drillView(el, [id, fromSession], ctx) {
   const d = S.get(id);
+  const AREAS = pack(d && d.sport).areas, MAXM = pack(d && d.sport).surface.L;
   // Opened from a session plan (#/drill/<id>/<sessionId>): Back returns to that session, not the library.
   const back = fromSession && S.get(fromSession) ? '#/session/' + fromSession : (S.get(id) || {}).sketch ? '#/sketch' : '#/training/drills';
   if (!d) { ctx.setTop({ back, title: 'Drill' }); el.innerHTML = '<div class="empty">This drill has been deleted.</div>'; return; }
@@ -73,7 +77,7 @@ export default function drillView(el, [id, fromSession], ctx) {
     </div>
     <div class="card stack"><div class="h3">What you’ll say</div>
       <label class="field"><span>Planned questions <span class="muted">(two or three, one per line)</span></span><textarea data-f="questions" placeholder="Where is the space when their 9 steps in?&#10;What tells you to play forward rather than sideways?"></textarea></label>
-      <label class="field"><span>I step in when…</span><input type="text" data-f="stepIn" placeholder="e.g. the 6 receives with her back to play twice in a row"></label>
+      <label class="field"><span>I step in when…</span><input type="text" data-f="stepIn" placeholder="e.g. the 6 receives with their back to play twice in a row"></label>
     </div>
     <div class="card stack"><div class="h3">Four corners</div><p class="tiny muted" style="margin:0">Only fill the ones you’re developing on purpose, and say how.</p>
       ${Object.entries(CORNERS).map(([k, l]) => `<label class="field"><span>${l}</span><input type="text" data-f="corners.${k}"></label>`).join('')}</div>
@@ -90,7 +94,7 @@ export default function drillView(el, [id, fromSession], ctx) {
   const svg = el.querySelector('#dc'); const undo = []; let snap = JSON.stringify({ items: d.items, arrows: d.arrows });
   const size = () => { svg.style.aspectRatio = `${d.w + 4}/${d.h + 4}`; svg.style.width = `min(100%, calc((100dvh - ${matchMedia('(max-width:899px)').matches ? 430 : 220}px) * ${(d.w + 4) / (d.h + 4)}))`; };
   const cv = new Canvas(svg, {
-    model: () => d, size: () => [d.w, d.h], bg: () => areaBg(d.w, d.h, d.preset), scale: () => drillScale(d.w, d.h),
+    model: () => d, size: () => [d.w, d.h], bg: () => areaBg(d.w, d.h, d.preset, d.sport), scale: () => drillScale(d.w, d.h),
     viewBox: () => `-2 -2 ${d.w + 4} ${d.h + 4}`,
     drawItem: (it, sc) => (EQUIP[it.kind] || EQUIP.disc).draw(it, sc),
     newItem: (kind, x, y) => {
@@ -144,7 +148,7 @@ export default function drillView(el, [id, fromSession], ctx) {
     d.items.forEach(i => { i.x = Math.min(i.x, d.w); i.y = Math.min(i.y, d.h); });
     S.put(d); size(); cv.render(); chal();
   };
-  const cust = () => { d.w = Math.max(4, Math.min(105, +el.querySelector('#cw').value || 20)); d.h = Math.max(4, Math.min(105, +el.querySelector('#ch').value || 20)); save(); size(); cv.render(); chal(); };
+  const cust = () => { d.w = Math.max(4, Math.min(MAXM, +el.querySelector('#cw').value || 20)); d.h = Math.max(4, Math.min(MAXM, +el.querySelector('#ch').value || 20)); save(); size(); cv.render(); chal(); };
   el.querySelector('#cw').onchange = cust; el.querySelector('#ch').onchange = cust;
 
   actions(el, {

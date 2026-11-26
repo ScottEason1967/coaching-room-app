@@ -93,7 +93,7 @@ const principle = () => ({
     st('**Status.** It starts as **Draft**. When you are happy with it in your own words, tap **Agreed**. That needs a title, and it saves version 1.', '[data-act="status"][data-arg="agreed"]'),
     st('**Principle**: the title. Short enough that a player can remember it.', 'title'),
     st('**Why**: what it means and why you do it.', 'why'),
-    st('**When**: the trigger or cue that tells players it is on. For example, “keeper has it in her hands and their front two are split”.', 'trigger'),
+    st('**When**: the trigger or cue that tells players it is on. For example, “keeper has it in their hands and their front two are split”.', 'trigger'),
     st('**If it’s not on**: what you do instead. A principle with no answer to “and if not?” is a hope.', 'ifNot'),
     st('**Principles of play** are the course words (penetration, support, width, delay, cover and so on). Tap the ones this principle expresses. Drills and sessions are then read in the same language.', '[data-act="pop"]'),
     st('**Picture**: pick a board that shows it, then tap **Open the board**. A principle with no picture gets a question in the Model check.', 'boardId'),
@@ -111,7 +111,7 @@ const board = () => ({
   loop: `Boards support the whole loop: ${LOOP}. Attach them to a match plan or a principle so the picture travels with it.`,
   steps: [
     st('**Open a board** from the list, or make a new one. The pitch shows frame 1. The small pictures under the pitch are the frames, in order. Tap one to go to it.', '#frames'),
-    st('**Move** is the tool that is on when you open a board. Drag a player to where you want her.', '[data-tool="select"]'),
+    st('**Move** is the tool that is on when you open a board. Drag a player to where you want them.', '[data-tool="select"]'),
     st('**Pass**, **Run**, **Dribble** and **Press** each draw an arrow: pick the tool, then drag on the pitch from the start to the end. Tap an arrow afterwards to change its type or remove it. The tool stays on, so tap **Move** again when you have finished drawing.', '[data-tool="arrow:pass"]'),
     st('To keep an arrow in the same place on the frames after this one, tap it and tick **Keep on the next frames**. It is copied onto the later frames and onto any frame you add, and stays on screen when you play the board through. **Frame** > **Keep all this frame’s arrows on the next frames** locks them all at once.'),
     st('**Opponent**, **Ball**, **Label**, **Cone** and **Mannequin** put something on the pitch: pick the tool, then tap where it goes. Opponent, Ball and Label switch back to Move by themselves.', '[data-tool="add:opp"]'),
@@ -124,7 +124,7 @@ const board = () => ({
     st('**Opposition** (the dropdown above the pitch): pick a shape and all eleven opponents go on every frame, with their positions on them. Pick **None** to take them off every frame. If you have moved any of them, it asks first, so you don’t lose that by accident.', '#oppSel'),
     st('**Shapes**: one tap puts all eleven opponents on every frame in a shape (4-4-2, 4-3-3, 5-3-2 and others), with their positions shown on them if you want. **Take the opponents off** clears them from every frame. Underneath, one tap puts our team into a formation on this frame, keeping the same players on where it can. Arrows and the ball stay where they are.', '[data-act="shape"]'),
     st('**Tap a player** to open the inspector. You can **Swap for** another player from the squad (it changes every frame of the board), or **Take off the pitch**. Opponents and labels have a text box for their number or words.', '#insp'),
-    st('The **bench chips** under the inspector (“Not on the pitch · tap to bring on”) are squad players who are not in this frame. Tap one to put her on.', '#insp'),
+    st('The **bench chips** under the inspector (“Not on the pitch · tap to bring on”) are squad players who are not in this frame. Tap one to put them on.', '#insp'),
     st('**Image** saves the pitch as a picture, **Print** prints every frame, and **Link** makes a private staff link (it needs cloud sync).', '[data-act="png"]'),
     st('**Show on player pages** is in **Board settings** at the bottom. When it is ticked, players with a link can see this board on their page (the “Boards marked show on player pages” tick in Squad must be on too). It sends every frame’s coaching notes and names every player on the board, so write the notes for the players, not about them. Tap **Update player pages** (on a match plan) or **Update all** (in Squad) to send changes.', '#bSP')
   ]
@@ -308,13 +308,13 @@ const match = params => {
       st('**Trained this week** lists the sessions in the seven days before the match. If what you trained is not in the keys or the principles under test, either put it in or ask why you trained it.', when(trained, '#trained'), 'plan'),
       st('**Principles under test**: pick the two or three principles this opponent threatens most. A “?” on a chip is the app’s suggestion from the tags. Each one you pick gets a box: keep it, tweak it for this game, or accept the risk. The review scores these first.', '#focusPrinciples', 'plan'),
       st('**Squad**: tap the players in the squad (**All** and **None** help). Add selection notes, such as the starting XI.', '#squadChips', 'squad'),
-      st('**Individual instructions**: one box per squad player. Each player sees only her own, on her player page. Write her job against this opponent.', when(hasSquad, '#instructions'), 'squad'),
+      st('**Individual instructions**: one box per squad player. Each player sees only their own, on their player page. Write their job against this opponent.', when(hasSquad, '#instructions'), 'squad'),
       st('**Boards**: **Attach a board** adds a shape or set piece you have drawn, or **New board for this match** makes one. Attached boards print with the plan and, if marked for players, appear on their pages.', '#boards', 'boards'),
       st('**Pick a template** (on the Match day plan, the Opposition and On the day) fills the parts of the plan that are still empty from a way The FA or a top coach does it. Anything you have written is kept.', '#matchTpl', 'over'),
       st('**On the day** also holds **Team targets**, the **Match day timeline**, **Staff roles** and the **Half-time plan**. Templates fill these for you to edit.', 'plan.timeline', 'day'),
       st('**Team talk** (On the day): three things, in their language.', 'plan.talk', 'day'),
       st('**Print match plan** and **Print player cards** (one instruction card per player) give you paper for the day. **Share with staff** makes a private link and PIN.', '[data-act="print"]', 'day'),
-      st('**Update player pages** sends the latest to every player who has a link: her own instruction, the keys, and boards marked for players. It needs cloud sync, and links are made in Squad.', '[data-act="players"]', 'day'),
+      st('**Update player pages** sends the latest to every player who has a link: their own instruction, the keys, and boards marked for players. It needs cloud sync, and links are made in Squad.', '[data-act="players"]', 'day'),
       st('**Result** (On the day) appears once the match date has come. Put the score in so the opponent file keeps it.', when(played, 'result.us'), 'day'),
       chalStep('What wins this game?'),
       st('Once the date arrives a bar at the top offers **Review**. Do it on Monday at the latest. ' + GATE, when(played && !m.cancelled, '#reviewBar')),
@@ -365,15 +365,15 @@ const review = params => {
 /* ----------------------------------------------------------------- Squad */
 const squad = () => ({
   title: 'Squad',
-  purpose: 'Your players for this team. Each has a number, a position, development goals and, if you want, a private page of her own.',
+  purpose: 'Your players for this team. Each has a number, a position, development goals and, if you want, a private page of their own.',
   loop: `Squad feeds the Session step (focus players and their goals) and the Match step (the squad and each instruction): ${LOOP}.`,
   steps: [
-    st('**Paste a list** sets up the whole squad at once: number then name, for example `7 Jane Smith`. Each player keeps her squad number. Check the line under the box says how many players it found. Leave **Replace the whole squad** ticked to clear out anyone not on the list.', '[data-act="import"]'),
+    st('**Paste a list** sets up the whole squad at once: number then name, for example `7 Jane Smith`. Each player keeps their squad number. Check the line under the box says how many players it found. Leave **Replace the whole squad** ticked to clear out anyone not on the list.', '[data-act="import"]'),
     st('**Position** is the dropdown on each row. Every position comes from the same list, so the board can put the right player in the right slot.', '#squadList select[data-pos]'),
     st('**C** and **VC** on each row make that player captain or vice-captain. There is one of each, so giving the armband to one player takes it from the other. Tap again to take it off. In a pasted list, put (c) or (vc) after the name.', '[data-capt]'),
     st('**Add player** adds one: number, name and position.', '[data-act="add"]'),
-    st('Tap a player to open her page: goals, notes and her link. The green **Link** tag means she has a player page.', '[href^="#/player/"]'),
-    st('**Player pages** (the box on the right, below the list on a phone): tick what goes on every page: agreed principles, the keys to winning for the next match, and boards marked “show on player pages”. Her number, goals and her own match instruction are always on. Your private notes never are.', '[data-o="principles"]'),
+    st('Tap a player to open their page: goals, notes and their link. The green **Link** tag means they have a player page.', '[href^="#/player/"]'),
+    st('**Player pages** (the box on the right, below the list on a phone): tick what goes on every page: agreed principles, the keys to winning for the next match, and boards marked “show on player pages”. Their number, goals and their own match instruction are always on. Your private notes never are.', '[data-o="principles"]'),
     st('**Update all … player pages** sends the latest to every player who has a link. You need to be signed in (your profile picture > Cloud sync).', '[data-act="pushAll"]'),
     st('If any players are under 18, check your club’s safeguarding policy before sending links. For example, send them through a parent.')
   ]
@@ -381,16 +381,16 @@ const squad = () => ({
 
 const player = () => ({
   title: 'A player',
-  purpose: 'One player’s page: her details, the goals you have agreed with her, what you have seen in reviews and her private link.',
+  purpose: 'One player’s page: their details, the goals you have agreed with them, what you have seen in reviews and their private link.',
   loop: `Goals set here show up when you pick focus players in a session, and the notes you write in reviews come back here: ${LOOP}.`,
   steps: [
-    st('**Photo**: players add their own from their player page, if they want to. It is their choice: you cannot add one for them. If she adds one it shows here and in the squad list, and **Remove** takes it off if you need to. If any of your players are under 18, check the club’s rules on photos before you send links.', '#photoNote'),
-    st('**Number**, **Name**, **Position**, **Also plays**, **Foot** and **Name on the board**. The last one is the short name (up to 12 letters) that shows under her on tactics boards.', 'short'),
-    st('**Development goals**: tap **Add**, then write what she is working on and how you will work on it together. Agree it with her. Mark it **Working on it**, **Achieved** or **Parked**. She sees these on her page, except parked ones. Goals that are Working on it show next to her name when you pick focus players.', '[data-act="goal"]'),
-    st('**Observations from reviews** collects the one-liners you write about her in session and match reviews. You do not type here.'),
-    st('**Private notes** are for staff only and never go on her page. Do not record medical or health details here.', 'notes'),
-    st('**Create her link** makes a private link and a 4-digit PIN for her page. It needs cloud sync. After that the button says **Link and PIN**: send the link, give the PIN separately, update, change the PIN, turn it off or delete it. Five wrong PINs locks it for 15 minutes.', '[data-act="link"]'),
-    st('**Remove from squad** takes her off boards and match squads and deletes her link.', '[data-act="del"]')
+    st('**Photo**: players add their own from their player page, if they want to. It is their choice: you cannot add one for them. If they add one it shows here and in the squad list, and **Remove** takes it off if you need to. If any of your players are under 18, check the club’s rules on photos before you send links.', '#photoNote'),
+    st('**Number**, **Name**, **Position**, **Also plays**, **Foot** and **Name on the board**. The last one is the short name (up to 12 letters) that shows under them on tactics boards.', 'short'),
+    st('**Development goals**: tap **Add**, then write what they are working on and how you will work on it together. Agree it with them. Mark it **Working on it**, **Achieved** or **Parked**. They see these on their page, except parked ones. Goals that are Working on it show next to their name when you pick focus players.', '[data-act="goal"]'),
+    st('**Observations from reviews** collects the one-liners you write about them in session and match reviews. You do not type here.'),
+    st('**Private notes** are for staff only and never go on their page. Do not record medical or health details here.', 'notes'),
+    st('**Create their link** makes a private link and a 4-digit PIN for their page. It needs cloud sync. After that the button says **Link and PIN**: send the link, give the PIN separately, update, change the PIN, turn it off or delete it. Five wrong PINs locks it for 15 minutes.', '[data-act="link"]'),
+    st('**Remove from squad** takes them off boards and match squads and deletes their link.', '[data-act="del"]')
   ]
 });
 
@@ -527,10 +527,10 @@ const test = () => ({
   loop: `Use it while you plan, before the session: ${LOOP}. What it finds is something to coach, and your answers stay with the board.`,
   steps: [
     st('**The frames** run along the top. A red dot means a serious problem in that frame, a grey dot something worth a look. Tap a frame to see the opponent move into it. **Play** runs them all.', '#tFrames'),
-    st('**Their players** are the red squares. With a high press their nearest player presses the ball from the side that cuts the pass back to the keeper, and a second screens the nearest short pass. In a mid or low block they hold their lines and shift across to the ball. Man-marking puts their 10 on your 6 wherever she goes. If you put opponents on the board yourself, those are where they start.', '#tPitchWrap'),
-    st('**On the pitch**: a red line and cross is a pass they get to first, a green ring is a free player nobody plays, an orange ring is someone receiving with an opponent on her, and shading is where you are outnumbered or exposed behind the ball.', '.tlegend'),
+    st('**Their players** are the red squares. With a high press their nearest player presses the ball from the side that cuts the pass back to the keeper, and a second screens the nearest short pass. In a mid or low block they hold their lines and shift across to the ball. Man-marking puts their 10 on your 6 wherever they go. If you put opponents on the board yourself, those are where they start.', '#tPitchWrap'),
+    st('**On the pitch**: a red line and cross is a pass they get to first, a green ring is a free player nobody plays, an orange ring is someone receiving with an opponent on them, and shading is where you are outnumbered or exposed behind the ball.', '.tlegend'),
     st('**The numbers** at the top: serious problems, ones worth a look, frames with no serious problem, and how many of your drawn passes are on.', '.tband'),
-    st('**Findings**, most dangerous first. Each one gives the measurement behind it, for example how far their player is from the line of the pass and how long she needs to get there against how long the ball takes. **Show me** plays that moment with only that problem marked.', '#tFindings'),
+    st('**Findings**, most dangerous first. Each one gives the measurement behind it, for example how far their player is from the line of the pass and how long they need to get there against how long the ball takes. **Show me** plays that moment with only that problem marked.', '#tFindings'),
     st('**Answer the question** under a finding to write what you would change. It is saved with the board, for you and the other coaches.', '#tFindings'),
     st('**Change opponent** or **Test again** to try another style or sharpness. **Steady** gives them more time to react, **Ruthless** less. **Edit the play** goes back to the board to fix it, then test it again.', '#tChange'),
     st('What it does not judge: first touch, body shape, whether a player can make that pass under pressure. Use it to challenge a plan, not to replace watching your team.')
