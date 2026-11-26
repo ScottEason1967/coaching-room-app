@@ -119,7 +119,7 @@ function renderTop() {
   tb.classList.add('band', 'hdr'); tb.classList.toggle('compact', !!top.compact);
   // The team's own header colour (Team details); none means the app's navy.
   // The browser bar and the phone's status bar take the header's colour, so the top reads as one block.
-  { const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', headerTop(t)); }
+  { const top = headerTop(t); const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', top); document.body.style.setProperty('--hdr-top', top); }
   const hbg = teamHeaderBg(t); if (hbg) document.body.style.setProperty('--hdr-bg', hbg); else document.body.style.removeProperty('--hdr-bg');
   const deep = top.back && !isTabHome(top.back);
   const others = cloud.othersHere(here());
@@ -210,7 +210,14 @@ function gate(mode = 'signin', note = '') {
   const off = !navigator.onLine;
   g.innerHTML = `<div class="gatebox stack">
     <div style="text-align:center">${ring}<div class="display" style="font-size:26px;letter-spacing:.05em;margin-top:6px">The Coaching Room</div></div>
-    ${mode === 'reset' ? `<div class="h2" style="text-align:center">Set a new password</div>
+    ${mode === 'signup' ? `<div class="h2" style="text-align:center">Create your account</div>
+      <form id="gF" class="stack" autocomplete="on">
+        <label class="field"><span>Your name</span><input type="text" id="gN" autocomplete="name" required></label>
+        <label class="field"><span>Email</span><input type="email" id="cE" autocomplete="username" inputmode="email" required></label>
+        <label class="field"><span>Choose a password (8 or more characters)</span><input type="password" id="cP" autocomplete="new-password" required minlength="8"></label>
+        <button class="btn pri block" type="submit" id="cUp">Create my account</button>
+        <button class="btn sm" type="button" id="cHave" style="align-self:center">I already have an account</button>
+      </form>` : mode === 'reset' ? `<div class="h2" style="text-align:center">Set a new password</div>
       <form id="gF" class="stack" autocomplete="on">
         <label class="field"><span>New password (8 or more characters)</span><input type="password" id="gP" autocomplete="new-password" required minlength="8"></label>
         <button class="btn pri block" type="submit">Save password</button>
@@ -220,6 +227,7 @@ function gate(mode = 'signin', note = '') {
         <label class="field"><span>Password</span><input type="password" id="cP" autocomplete="current-password" required></label>
         <button class="btn pri block" type="submit" id="cIn">Sign in</button>
         <button class="btn sm" type="button" id="cFg" style="align-self:center">Forgot password</button>
+        <button class="btn sm" type="button" id="cNew" style="align-self:center">I’m new: create an account</button>
       </form>`}
     <div class="small" id="gM" role="status" style="min-height:20px;text-align:center;color:var(--lamp-text)">${esc(off ? 'You’re offline. Connect to the internet to sign in.' : note)}</div>
   </div>`;
@@ -233,10 +241,26 @@ function gate(mode = 'signin', note = '') {
       msg('Saving…'); try { await cloud.setPassword(pw); toast('Password changed'); start(); } catch (er) { msg(er.message); }
       return;
     }
+    if (mode === 'signup') {
+      const name = g.querySelector('#gN').value.trim(), em = g.querySelector('#cE').value.trim(), pw = g.querySelector('#cP').value;
+      if (!name) return msg('Type your name.');
+      if (pw.length < 8) return msg('Use at least 8 characters.');
+      msg('Making your account…');
+      try {
+        // A fresh start on this device: nothing from anyone else's account comes with them.
+        S.resetLocal(); S.put({ id: 'coach', kind: 'coach', team: null, name, initials: name.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase(), ratings: {}, ratingLog: [] });
+        const ok = await cloud.signUp(em, pw);
+        if (!ok) return msg('Your account is made. Check your email for a confirmation link, tap it, then come back and sign in.');
+        location.replace('#/team/new'); start(); toast('Account created');
+      } catch (er) { msg(/already registered|already exists/i.test(er.message) ? 'There is already an account with this email. Tap “I already have an account”.' : er.message); }
+      return;
+    }
     msg('Signing in…');
     try { await cloud.signIn(g.querySelector('#cE').value, g.querySelector('#cP').value); start(); }
     catch (er) { msg(/invalid/i.test(er.message) ? 'That email and password don’t match. Check them, or tap Forgot password.' : er.message); }
   };
+  g.querySelector('#cNew')?.addEventListener('click', () => gate('signup'));
+  g.querySelector('#cHave')?.addEventListener('click', () => gate('signin'));
   g.querySelector('#cFg')?.addEventListener('click', async () => {
     const em = g.querySelector('#cE').value.trim(); if (!em) return msg('Type your email first, then tap Forgot password.');
     try { await cloud.resetPassword(em); msg('Check your email for a link to set a new password.'); } catch (er) { msg(er.message); }
