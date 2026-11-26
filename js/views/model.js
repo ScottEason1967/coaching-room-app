@@ -59,7 +59,7 @@ export default function model(el, params, ctx) {
 
 function shapeHtml(t, roles, st) {
   return `<div class="card stack">
-    <label class="field"><span>Base formation</span><select data-f="formation">${Object.keys(pack(t).systems).map(f => `<option ${f === t.formation ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+    <label class="field"><span>Base formation</span><select data-f="formation">${(pack(t).baseSystems || Object.keys(pack(t).systems)).map(f => `<option ${f === t.formation ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
     <div class="grid2">
       <label class="field"><span>How we build</span><select data-f="style.build"><option value="">Not set</option>${['play out from back', 'mixed', 'direct'].map(o => `<option ${o === st.build ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
       <label class="field"><span>Where we defend from</span><select data-f="style.press"><option value="">Not set</option>${['high press', 'mid block', 'low block', 'depends on opponent'].map(o => `<option ${o === st.press ? 'selected' : ''}>${o}</option>`).join('')}</select></label>

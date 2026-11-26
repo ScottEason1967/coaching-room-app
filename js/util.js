@@ -257,6 +257,7 @@ export function readableColour(hex) {
 }
 const shade = (hex, k) => toHex(hexRgb(hex).map(v => v * (1 - k)));
 // The header's background for a team: '' means the app's own navy.
+export const headerTop = t => { const c = readableColour(t && t.colour); return c ? shade(c, .55) : '#0E1A33'; };   // the colour at the top of the header
 export function teamHeaderBg(t) {
   const c = readableColour(t && t.colour); if (!c) return '';
   return `linear-gradient(120deg, ${shade(c, .55)} 0%, ${shade(c, .28)} 55%, ${c} 100%)`;

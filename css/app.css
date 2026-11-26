@@ -634,7 +634,7 @@ body:not([data-sec]) .band .avatarbtn,body[data-sec=""] .band .avatarbtn{box-sha
 /* Club badges are shown whole, never cropped to a circle */
 img.logo{border-radius:0!important;background:transparent!important;padding:0!important}
 /* ===== One header for every screen (Nov 2026): navy, badge and title left, tabs fixed centre, buttons right ===== */
-#topbar.hdr{display:block;background:var(--hdr-bg,linear-gradient(120deg,#0E1A33 0%,#14306E 62%,#1D4ED8 135%))!important;color:#fff;padding:calc(8px + var(--safe-t)) 16px 12px;border:0;flex-direction:initial}
+#topbar.hdr{backdrop-filter:none;-webkit-backdrop-filter:none;display:block;background:var(--hdr-bg,linear-gradient(120deg,#0E1A33 0%,#14306E 62%,#1D4ED8 135%))!important;color:#fff;padding:calc(8px + var(--safe-t)) 16px 12px;border:0;flex-direction:initial}
 #topbar.hdr > *{width:100%;max-width:1148px;margin-left:auto;margin-right:auto}
 .hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:60px}
 @media (min-width:900px){.hrow{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}}
@@ -689,3 +689,26 @@ html{scrollbar-gutter:stable;overflow-y:scroll}
 .swatch.on{border-color:var(--text);box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--text)}
 .swatch.custom{background:conic-gradient(#e33,#ec3,#3c5,#3be,#55f,#c3e,#e33);display:inline-flex}
 .swatch.custom input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+
+/* Long, narrow surfaces (futsal) on a phone: tools in a column beside the court, and a full-screen board. */
+.pitchrow .fsbar{display:none}
+@media (max-width:899px){
+  .pitchrow.side{display:flex;gap:8px;align-items:flex-start}
+  .pitchrow.side .toolrail{order:2;flex-direction:column;overflow:visible;width:74px;flex:none;padding:0;gap:6px}
+  .pitchrow.side .tool{min-width:0;width:74px;min-height:44px;height:44px;flex:none;gap:2px}
+  .pitchrow.side .tool svg{width:20px;height:20px}
+  .pitchrow.side .pitchwrap{order:1;flex:1;min-width:0}
+}
+@media (min-width:900px){.fsbtn{display:none}}
+.pitchrow.fs{position:fixed;inset:0;z-index:1000;background:#0B0F19;display:flex;flex-direction:column}
+.pitchrow.fs .fsbar{display:flex;order:0;align-items:center;gap:8px;height:48px;padding:0 8px;color:#fff;flex:none}
+.pitchrow.fs .fsbar .btn{background:rgba(255,255,255,.14);color:#fff;border-color:transparent;min-height:40px}
+.pitchrow.fs .fsbar .fsttl{flex:1;text-align:center;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pitchrow.fs .fsbar .fscount{min-width:34px;text-align:center;font-family:var(--mono,monospace);font-weight:700}
+.pitchrow.fs .pitchwrap{order:1;flex:none;width:100%}
+.pitchrow.fs .toolrail{order:2;flex-direction:row;overflow-x:auto;padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:6px;flex:none;margin-top:auto}
+.pitchrow.fs .tool{min-width:64px;min-height:50px;background:rgba(255,255,255,.12);border-color:transparent;color:#fff}
+.pitchrow.fs .tool.on{background:#0277CA;color:#fff}
+body.fsmode .content{z-index:auto}
+/* Standalone on a phone the status bar is see-through: the header's navy runs under it, and so does the sign-in screen's. */
+#gate::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t);background:#0E1A33;z-index:1}

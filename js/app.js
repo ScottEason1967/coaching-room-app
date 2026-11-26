@@ -1,7 +1,7 @@
 // App shell: navigation, team switcher, router, sync status.
 import * as S from './store.js';
 import * as cloud from './cloud.js';
-import { $, esc, icon, sheet, closeSheet, toast, autosize, avatar, teamBadge, teamHeaderBg } from './util.js';
+import { $, esc, icon, sheet, closeSheet, toast, autosize, avatar, teamBadge, teamHeaderBg, headerTop } from './util.js';
 
 import home, { openStartHere } from './views/home.js';
 import { teamHome, training, matches, analysis, sketch } from './views/hubs.js';
@@ -118,6 +118,8 @@ function renderTop() {
   // middle, your buttons on the right. Only screens deeper than a tab show a way back.
   tb.classList.add('band', 'hdr'); tb.classList.toggle('compact', !!top.compact);
   // The team's own header colour (Team details); none means the app's navy.
+  // The browser bar and the phone's status bar take the header's colour, so the top reads as one block.
+  { const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', headerTop(t)); }
   const hbg = teamHeaderBg(t); if (hbg) document.body.style.setProperty('--hdr-bg', hbg); else document.body.style.removeProperty('--hdr-bg');
   const deep = top.back && !isTabHome(top.back);
   const others = cloud.othersHere(here());

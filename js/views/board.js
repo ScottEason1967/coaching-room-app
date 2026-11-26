@@ -2,7 +2,7 @@
 import * as S from '../store.js';
 import { PHASES } from '../store.js';
 import { esc, icon, uid, clone, actions, sheet, closeSheet, confirmSheet, toast, debounce, shareFile, fmtAgo } from '../util.js';
-import { Canvas, boardItem, pitchFull, frameSvg, boardViewBox, ARROWS, svgToPng } from '../pitch.js';
+import { Canvas, boardItem, pitchFull, frameSvg, boardViewBox, ARROWS, svgToPng, surfaceBg, oppColour, TEAM_COL, GK_COL } from '../pitch.js';
 import { pack, aspect, rotH } from '../sports/index.js';
 import { printBoard } from '../print.js';
 import { testSheet } from './test.js';
@@ -81,10 +81,16 @@ const toolIcon = (k) => {
   return icon('hand');
 };
 
+const RAIL = () => `<div class="toolrail" role="toolbar" aria-label="Board tools">${TOOLS.map(([k, l]) => `<button class="tool" data-tool="${k}">${toolIcon(k)}<span>${l}</span></button>`).join('')}</div>`;
+const PITCHWRAP = '<div class="pitchwrap" style="display:flex;justify-content:center;background:transparent"><svg class="pitch" id="pitch" role="img" aria-label="Tactics board"></svg></div>';
+
 export default function boardView(el, [id], ctx) {
   const b = S.get(id);
   if (!b) { ctx.setTop({ back: '#/sketch', title: 'Board' }); el.innerHTML = '<div class="empty">This board has been deleted.</div>'; return; }
   const T = b.team; const team = S.get(T); const PK = pack(team); const SURF = PK.surface;
+  // A long, narrow surface (futsal) comes out tiny on a phone with the tools above it, so there the tools stand in a
+  // column beside the court, and Full screen gives the court the whole screen.
+  const LONG = aspect(team, 'v') < .6; let fsOn = false;
   let fi = Math.min(+(S.meta()['frame:' + id] || 0), b.frames.length - 1); if (fi < 0) fi = 0;
   if (!b.frames.length) b.frames.push(newBoardFrame(T, S.get(T).formation));
   const fr = () => b.frames[fi];
@@ -97,17 +103,18 @@ export default function boardView(el, [id], ctx) {
 
   const sketchBar = b.type === 'sketch' ? `<div class="card row nowrap" id="sketchBar" style="gap:10px;flex-wrap:wrap;border-color:var(--accent-line)"><span class="grow small" style="min-width:200px">A sketch: play about freely. When it’s worth keeping, <b>Save to</b> a set piece, a principle, a match plan or a drill.</span><button class="btn sm" data-act="delSketch">Delete</button><button class="btn sm pri" data-act="saveTo" id="saveToBtn">Save to…</button></div>` : '';
   el.innerHTML = `<div class="stack">${sketchBar}
-    <div class="toolrail" role="toolbar" aria-label="Board tools">${TOOLS.map(([k, l]) => `<button class="tool" data-tool="${k}">${toolIcon(k)}<span>${l}</span></button>`).join('')}</div>
+    ${LONG ? '' : RAIL()}
     <div class="split wide-right" style="align-items:start">
       <div class="stack tight">
         <label class="row nowrap" style="gap:10px;align-items:center" id="oppRow"><span class="small" style="white-space:nowrap;font-weight:600">Opposition</span>
           <select id="oppSel" style="flex:1;min-width:0"></select></label>
-        <div class="pitchwrap" style="display:flex;justify-content:center;background:transparent"><svg class="pitch" id="pitch" role="img" aria-label="Tactics board"></svg></div>
+        ${LONG ? `<div class="pitchrow" id="pitchrow">${RAIL()}<div class="fsbar"><button class="btn sm" data-act="fsOff">Done</button><span class="fsttl">${esc(b.name)}</span><button class="btn icon sm" data-act="fsPrev" aria-label="Previous frame">‹</button><span id="fsCount" class="fscount"></span><button class="btn icon sm" data-act="fsNext" aria-label="Next frame">›</button></div>${PITCHWRAP}</div>` : PITCHWRAP}
         <div class="row" style="gap:8px">
           <button class="btn sm" data-act="undo" id="undoB" disabled>${icon('rotate', 'style="transform:scaleX(-1)"')}Undo</button>
           ${PK.testIt ? `<button class="btn sm pri" data-act="test" id="testB">${icon('analysis')}Test it</button>` : ''}
           <button class="btn sm" data-act="play">${icon('play')}Play</button>
           <button class="btn sm" data-act="orient">${icon('rotate')}<span id="oLab"></span></button>
+          ${LONG ? '<button class="btn sm pri fsbtn" data-act="fsOn">Full screen</button>' : ''}
           <button class="btn sm" data-act="shape">${icon('squad')}Shapes</button>
           <button class="btn sm" data-act="frameMenu">${icon('dup')}Frame</button>
           <button class="btn sm" data-act="zoom" id="zoomB">Zoom</button><span id="panB" class="row" style="gap:4px;display:none"><button class="btn icon sm" data-act="pan" data-arg="-1,0" aria-label="Left">◀</button><button class="btn icon sm" data-act="pan" data-arg="0,-1" aria-label="Up">▲</button><button class="btn icon sm" data-act="pan" data-arg="0,1" aria-label="Down">▼</button><button class="btn icon sm" data-act="pan" data-arg="1,0" aria-label="Right">▶</button></span>
@@ -141,14 +148,17 @@ export default function boardView(el, [id], ctx) {
     const h = O() === 'h';
     const ar = aspect(team, h ? 'h' : 'v');
     svg.style.aspectRatio = String(ar);
-    svg.style.width = `min(100%, calc((100dvh - ${PHONE() ? 430 : 200}px) * ${ar}))`;
+    const pr = el.querySelector('#pitchrow'); const side = LONG && PHONE() && !h && !fsOn;
+    if (pr) { pr.classList.toggle('side', side); pr.classList.toggle('fs', fsOn); }
+    svg.style.width = fsOn ? `min(100%, calc((100dvh - 128px) * ${ar}))` : side ? `min(100%, calc((100dvh - 300px) * ${ar}))` : `min(100%, calc((100dvh - ${PHONE() ? 430 : 200}px) * ${ar}))`;
     el.querySelector('#oLab').textContent = h ? 'Upright' : 'Sideways';
+    const fc = el.querySelector('#fsCount'); if (fc) fc.textContent = (fi + 1) + '/' + b.frames.length;
   };
   let pm = S.playerMap(T);
   const cv = new Canvas(svg, {
     model: () => fr(), size: () => [SURF.W, SURF.L], bg: () => pitchFull(team), scale: () => SURF.sc,
     viewBox: () => boardViewBox(O(), team), orient: O, rot: () => rotH(team),
-    drawItem: (it, sc) => boardItem(it, sc, pm),
+    drawItem: (it, sc) => boardItem(it, sc, pm, team), sport: () => team,
     newItem: (kind, x, y) => {
       const it = { id: uid(), kind, x, y };
       if (kind === 'opp') it.label = String(fr().items.filter(i => i.kind === 'opp').length + 1);
@@ -215,6 +225,7 @@ export default function boardView(el, [id], ctx) {
   function selectFrame(i) {
     fi = i; S.setMeta('frame:' + id, i); cv.sel = null; undo.length = 0; snap = JSON.stringify(fr());
     el.querySelector('#undoB').disabled = true; cv.render(); renderFrames(); frameFields(); renderInsp();
+    const fc = el.querySelector('#fsCount'); if (fc) fc.textContent = (fi + 1) + '/' + b.frames.length;
   }
 
   // A locked arrow is copied, same id, onto every later frame, so it stays put from frame to frame
@@ -297,6 +308,10 @@ export default function boardView(el, [id], ctx) {
     delSketch: async () => { if (await confirmSheet('Delete this sketch?', '')) { S.del(b.id); location.hash = '#/sketch'; } },
     undo: () => { if (!undo.length) return; const prev = JSON.parse(undo.pop()); const f = fr(); f.items = prev.items; f.arrows = prev.arrows; snap = JSON.stringify(f); cv.sel = null; save(); cv.render(); renderFrames(); renderInsp(); el.querySelector('#undoB').disabled = !undo.length; },
     play,
+    fsOn: () => { fsOn = true; document.body.style.overflow = 'hidden'; document.body.classList.add('fsmode'); sizePitch(); cv.render(); },
+    fsOff: () => { fsOn = false; document.body.style.overflow = ''; document.body.classList.remove('fsmode'); sizePitch(); cv.render(); },
+    fsPrev: () => { if (fi > 0) selectFrame(fi - 1); },
+    fsNext: () => { if (fi < b.frames.length - 1) selectFrame(fi + 1); },
     orient: () => { orient = O() === 'h' ? 'v' : 'h'; S.setMeta('boardOrient', orient); sizePitch(); cv.render(); },
     zoom: () => { cv.setZoom(!cv.zoom); el.querySelector('#zoomB').classList.toggle('on', cv.zoom); el.querySelector('#panB').style.display = cv.zoom ? 'inline-flex' : 'none'; },
     pan: a => { const [x, y] = a.split(',').map(Number); cv.pan(x * .4, y * .4); },
@@ -307,7 +322,7 @@ export default function boardView(el, [id], ctx) {
     },
     shape: () => shapeSheet(),
     frameMenu: () => frameMenu(),
-    png: async () => { if (cv.zoom) { cv.setZoom(false); el.querySelector('#zoomB').classList.remove('on'); el.querySelector('#panB').style.display = 'none'; } try { const blob = await svgToPng(svg); await shareFile(blob, (b.name + ' - ' + (fr().name || 'frame')).replace(/[^\w\- ]+/g, '') + '.png', b.name); } catch (e) { toast('Could not make the image on this device'); } },
+    png: async () => { if (cv.zoom) { cv.setZoom(false); el.querySelector('#zoomB').classList.remove('on'); el.querySelector('#panB').style.display = 'none'; } try { const blob = await svgToPng(svg, 1400, surfaceBg(team)); await shareFile(blob, (b.name + ' - ' + (fr().name || 'frame')).replace(/[^\w\- ]+/g, '') + '.png', b.name); } catch (e) { toast('Could not make the image on this device'); } },
     print: () => printBoard(b),
     test: () => { save.flush(); testSheet(b); },
     share: () => shareSheet('board', b),
@@ -338,16 +353,23 @@ export default function boardView(el, [id], ctx) {
     const t = S.get(T);
     const chip = (attr, f, on) => `<button class="btn sm ${on ? 'on' : ''}" ${attr}="${esc(f)}" style="min-width:76px">${esc(f.replace(' (6 + two 8s)', '').replace(' (block)', ' block'))}</button>`;
     const hasOpp = fr().items.some(i => i.kind === 'opp');
-    const s = sheet(`<div class="stack"><div class="h2">Shapes</div>
-      <div class="stack tight"><div class="label">Opponents: one tap puts all ${PK.players} on every frame</div>
-        <div class="row" style="gap:8px;flex-wrap:wrap" id="oppShapes">${Object.keys(PK.oppShapes).map(f => chip('data-opp', f, false)).join('')}</div>
+    // Futsal: a small picture of each shape, in two tabs (ours, theirs).
+    const FUT = PK.id === 'futsal'; const { W: SW, L: SL } = SURF;
+    const mini = (list, opp) => `<svg viewBox="${boardViewBox('v', team)}" style="width:52px;height:${Math.round(52 / aspect(team, 'v'))}px;flex:none;display:block;border-radius:4px;background:${surfaceBg(team)}" aria-hidden="true">${pitchFull(team)}${list.map(p => `<circle cx="${opp ? SW - p[1] : p[1]}" cy="${opp ? SL - p[2] : p[2]}" r="1.7" fill="${opp ? oppColour(team) : p[0] === 'GK' ? GK_COL : TEAM_COL}" stroke="#fff" stroke-width=".3"/>`).join('')}</svg>`;
+    const SUB = { '3-1': 'Fixo, two alas, pivot', '4-0': 'Four across, no pivot', '2-2': 'Two back, two forward', '1-2-1': 'Diamond', '5 v 4 (power play)': 'Keeper plays out', '4 v 5 (defend)': 'Their keeper is out' };
+    const card = (attr, f, list, opp, on) => `<button class="btn ${on ? 'on' : ''}" ${attr}="${esc(f)}" style="flex-direction:column;gap:6px;height:auto;min-height:150px;padding:8px 4px;white-space:normal">${mini(list, opp)}<b style="font-size:13px">${esc(f.replace(/ \(.*\)$/, ''))}</b><span class="tiny muted">${esc(SUB[f] || (f.match(/\((.*)\)$/) || [])[1] || '')}</span></button>`;
+    const grid = h => `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px" ${h}>`;
+    const s = sheet(`<div class="stack"><div class="h2">Shapes</div>${FUT ? `<div class="seg" id="shTabs"><button data-tab="us" class="on">Ours</button><button data-tab="opp">Theirs</button></div>` : ''}
+      <div class="stack tight" id="oppBox" ${FUT ? 'style="display:none"' : ''}><div class="label">Opponents: one tap puts all ${PK.players} on every frame</div>
+        ${FUT ? `${grid('id="oppShapes"')}${Object.entries(PK.oppShapes).map(([f, l]) => card('data-opp', f, l, true, false)).join('')}</div>` : `<div class="row" style="gap:8px;flex-wrap:wrap" id="oppShapes">${Object.keys(PK.oppShapes).map(f => chip('data-opp', f, false)).join('')}</div>`}
         <div class="row" style="gap:8px"><label class="check small"><input type="checkbox" id="sOpos" checked> Show positions (CB, ST…) on them</label></div>
         ${hasOpp ? '<button class="btn sm danger" id="sOclr" style="align-self:flex-start">Take the opponents off</button>' : ''}</div>
-      <div class="stack tight" style="border-top:1px solid var(--line);padding-top:12px"><div class="label">Our team</div>
-        <div class="row" style="gap:8px;flex-wrap:wrap" id="usShapes">${Object.keys(PK.systems).map(f => chip('data-us', f, f === t.formation)).join('')}</div>
+      <div class="stack tight" id="usBox" style="${FUT ? '' : 'border-top:1px solid var(--line);padding-top:12px'}"><div class="label">Our team</div>
+        ${FUT ? `${grid('id="usShapes"')}${Object.entries(PK.systems).map(([f, l]) => card('data-us', f, l, false, f === t.formation)).join('')}</div>` : `<div class="row" style="gap:8px;flex-wrap:wrap" id="usShapes">${Object.keys(PK.systems).map(f => chip('data-us', f, f === t.formation)).join('')}</div>`}
         <p class="tiny muted" style="margin:0">Keeps the same players on the pitch where it can and moves them into position. Arrows and the ball stay.</p></div>
       <p class="tiny muted" style="margin:0">Opponents go on every frame. Our team’s shape changes this frame only. Put the shapes on first, then use <b>Next frame</b> to show the movement.</p>
       <button class="btn" id="sX">Close</button></div>`);
+    s.querySelectorAll('#shTabs [data-tab]').forEach(tb => tb.onclick = () => { s.querySelectorAll('#shTabs button').forEach(x => x.classList.toggle('on', x === tb)); s.querySelector('#usBox').style.display = tb.dataset.tab === 'us' ? '' : 'none'; s.querySelector('#oppBox').style.display = tb.dataset.tab === 'opp' ? '' : 'none'; });
     s.querySelectorAll('[data-us]').forEach(btn => btn.onclick = () => {
       const f = fr(); const cur = f.items.filter(i => i.kind === 'us').map(i => i.pid).filter(Boolean);
       const xi = autoXI(T, btn.dataset.us, cur.length >= PK.players ? cur : null);
@@ -361,5 +383,5 @@ export default function boardView(el, [id], ctx) {
   const onResize = debounce(() => { if (svg.isConnected && orient === 'auto') { sizePitch(); cv.render(); } }, 150);
   window.addEventListener('resize', onResize);
   sizePitch(); cv.render(); renderFrames(); frameFields(); renderInsp();
-  return () => { save.flush(); window.removeEventListener('resize', onResize); };
+  return () => { save.flush(); window.removeEventListener('resize', onResize); if (fsOn) { document.body.style.overflow = ''; document.body.classList.remove('fsmode'); } };
 }

@@ -183,7 +183,7 @@ export function teamView(el, [id], ctx) {
       <div class="row" style="justify-content:flex-end">${first ? '' : '<a class="btn" href="#/teams">Cancel</a>'}<button class="btn pri" id="tGo">Create team</button></div></div>`;
     const fill = () => {
       const P = pack(sport);
-      el.querySelector('#tF').innerHTML = Object.keys(P.systems).map(f => `<option ${f === P.defaultSystem ? 'selected' : ''}>${esc(f)}</option>`).join('');
+      el.querySelector('#tF').innerHTML = (P.baseSystems || Object.keys(P.systems)).map(f => `<option ${f === P.defaultSystem ? 'selected' : ''}>${esc(f)}</option>`).join('');
       const same = ts.filter(t => sportId(t) === sport);
       el.querySelector('#tCopy').innerHTML = same.length ? `<label class="field"><span>Start the game model from</span><select id="tP"><option value="">A blank game model</option>${same.map(t => `<option value="${t.id}">A copy of ${esc(t.name)}’s principles</option>`).join('')}</select></label><p class="tiny muted" style="margin:0">A new team often plays the same way as one you already coach. Copied principles start as drafts.</p>` : '';
     };
@@ -209,7 +209,7 @@ export function teamView(el, [id], ctx) {
     <div class="small muted" id="tSport">Sport: <b>${esc(pack(t).name)}</b> (set when the team was made)</div>
     <label class="field"><span>Team name</span><input type="text" data-f="name"></label>
     <div class="grid2"><label class="field"><span>Short name</span><input type="text" data-f="short"></label><label class="field"><span>Club</span><input type="text" data-f="club"></label></div>
-    <div class="grid2"><label class="field"><span>Season</span><input type="text" data-f="season"></label><label class="field"><span>Base system</span><select data-f="formation">${Object.keys(pack(t).systems).map(f => `<option ${f === t.formation ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label></div>
+    <div class="grid2"><label class="field"><span>Season</span><input type="text" data-f="season"></label><label class="field"><span>Base system</span><select data-f="formation">${(pack(t).baseSystems || Object.keys(pack(t).systems)).map(f => `<option ${f === t.formation ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label></div>
     <div class="field"><span>Header colour</span><div class="row" style="gap:8px;flex-wrap:wrap" id="tCol">${TEAM_COLOURS.map(([n, c]) => `<button type="button" class="swatch ${(t.colour || '') === c ? 'on' : ''}" data-col="${c}" aria-label="${esc(n)}" aria-pressed="${(t.colour || '') === c}" title="${esc(n)}" style="background:${c ? teamHeaderBg({ colour: c }) : 'linear-gradient(120deg,#0E1A33 0%,#14306E 62%,#1D4ED8 135%)'}"></button>`).join('')}<label class="swatch custom" title="Pick your own"><input type="color" id="tColPick" value="${esc(t.colour || '#0E1A33')}" aria-label="Pick your own colour"></label></div>
       <span class="tiny muted">The band at the top of every screen for this team. Very light colours are darkened so the white writing stays easy to read.</span></div>
     <label class="check"><input type="checkbox" data-f="archived"> Archived (a team you no longer coach; kept for your records)</label></div>

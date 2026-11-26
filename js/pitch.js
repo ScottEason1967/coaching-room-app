@@ -10,19 +10,24 @@ import { GRASS_A, GRASS_B } from './sports/draw.js';
 
 // The full playing surface for a team (or sport id); football if none is given.
 export function pitchFull(t) { return pack(t).surface.draw(); }
+// Colours that depend on the surface. Football has no theme and uses the constants below.
+const themeOf = t => pack(t).theme || null;
+export const surfaceBg = t => (themeOf(t) || {}).bg || '#16502F';
+export const oppColour = t => (themeOf(t) || {}).opp || OPP_COL;
+export const arrowColour = (style, t) => ((themeOf(t) || {}).arrows || {})[style] || (ARROWS[style] || ARROWS.pass).c;
 
 export function areaBg(w, h, preset, sport) {
   if (preset === 'full') return pitchFull(sport);
-  let s = ''; const band = Math.max(2, h / 10);
-  for (let y = 0, i = 0; y < h; y += band, i++) s += `<rect x="0" y="${y}" width="${w}" height="${Math.min(band, h - y)}" fill="${i % 2 ? GRASS_A : GRASS_B}"/>`;
-  const L = 'stroke="#fff" stroke-width="0.3" fill="none" opacity=".85"';
+  let s = ''; const band = Math.max(2, h / 10); const th = themeOf(sport); const lc = th ? th.line : '#fff';
+  for (let y = 0, i = 0; y < h; y += band, i++) s += `<rect x="0" y="${y}" width="${w}" height="${Math.min(band, h - y)}" fill="${i % 2 ? (th ? th.courtA : GRASS_A) : (th ? th.courtB : GRASS_B)}"/>`;
+  const L = `stroke="${lc}" stroke-width="0.3" fill="none" opacity=".85"`;
   if (preset === 'half') {
     s += pack(sport).surface.half.draw();
   } else {
     const g = w > 40 || h > 40 ? 10 : 5;
-    for (let x = g; x < w; x += g) s += `<line x1="${x}" y1="0" x2="${x}" y2="${h}" stroke="#fff" stroke-width=".08" opacity=".3"/>`;
-    for (let y = g; y < h; y += g) s += `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="#fff" stroke-width=".08" opacity=".3"/>`;
-    s += `<rect x="0" y="0" width="${w}" height="${h}" stroke="#fff" stroke-width=".25" fill="none" stroke-dasharray="1 .6"/>`;
+    for (let x = g; x < w; x += g) s += `<line x1="${x}" y1="0" x2="${x}" y2="${h}" stroke="${lc}" stroke-width=".08" opacity=".3"/>`;
+    for (let y = g; y < h; y += g) s += `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="${lc}" stroke-width=".08" opacity=".3"/>`;
+    s += `<rect x="0" y="0" width="${w}" height="${h}" stroke="${lc}" stroke-width=".25" fill="none" stroke-dasharray="1 .6"/>`;
   }
   return s;
 }
@@ -35,12 +40,12 @@ export const ARROWS = {
 };
 // Marker ids are prefixed per SVG so hidden or printed copies never clash.
 let pfxN = 0; export const newPfx = () => 'm' + (++pfxN).toString(36) + Math.random().toString(36).slice(2, 5);
-export function arrowDefs(pf = 'm') {
-  return `<defs>${Object.entries(ARROWS).map(([k, a]) => `<marker id="${pf}-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${a.c}"/></marker>`).join('')}<marker id="${pf}-sel" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#00E5FF"/></marker></defs>`;
+export function arrowDefs(pf = 'm', sport = null) {
+  return `<defs>${Object.entries(ARROWS).map(([k, a]) => `<marker id="${pf}-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${arrowColour(k, sport)}"/></marker>`).join('')}<marker id="${pf}-sel" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#00E5FF"/></marker></defs>`;
 }
-export function arrowSvg(a, sc, sel, pf = 'm') {
-  const st = ARROWS[a.style] || ARROWS.pass;
-  return `<g data-id="${a.id}" data-t="a"><line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="transparent" stroke-width="${3.2 * sc}"/><line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="${sel ? '#00E5FF' : st.c}" stroke-width="${st.w * sc}" stroke-dasharray="${st.d ? st.d.split(' ').map(n => n * sc).join(' ') : ''}" marker-end="url(#${pf}-${sel ? 'sel' : (ARROWS[a.style] ? a.style : 'pass')})" stroke-linecap="round"/></g>`;
+export function arrowSvg(a, sc, sel, pf = 'm', sport = null) {
+  const st = ARROWS[a.style] || ARROWS.pass; const col = arrowColour(ARROWS[a.style] ? a.style : 'pass', sport);
+  return `<g data-id="${a.id}" data-t="a"><line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="transparent" stroke-width="${3.2 * sc}"/><line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="${sel ? '#00E5FF' : col}" stroke-width="${st.w * sc}" stroke-dasharray="${st.d ? st.d.split(' ').map(n => n * sc).join(' ') : ''}" marker-end="url(#${pf}-${sel ? 'sel' : (ARROWS[a.style] ? a.style : 'pass')})" stroke-linecap="round"/></g>`;
 }
 
 export function tokenSvg(s, fill, num, name, tc = '#fff') {
@@ -59,6 +64,7 @@ export const EQUIP = {
   ladder: { lab: 'Ladder', draw: (it, s) => { let r = `<rect x="${-.5 * s}" y="${-2 * s}" width="${1 * s}" height="${4 * s}" fill="none" stroke="#FFD23F" stroke-width="${.12 * s}"/>`; for (let i = 1; i < 8; i++) r += `<line x1="${-.5 * s}" x2="${.5 * s}" y1="${(-2 + i * .5) * s}" y2="${(-2 + i * .5) * s}" stroke="#FFD23F" stroke-width="${.1 * s}"/>`; return r; } },
   minigoal: { lab: 'Mini goal', draw: () => `<rect x="-0.9" y="-0.4" width="1.8" height="0.8" fill="rgba(255,255,255,.25)" stroke="#fff" stroke-width=".18"/>` },
   goal: { lab: 'Goal', draw: () => `<rect x="-3.66" y="-1" width="7.32" height="2" fill="rgba(255,255,255,.3)" stroke="#fff" stroke-width=".25"/>` },
+  fgoal: { lab: 'Goal (3 m)', draw: () => `<rect x="-1.5" y="-.5" width="3" height="1" fill="rgba(255,255,255,.3)" stroke="#fff" stroke-width=".15"/>` },
   ball: { lab: 'Ball', draw: (it, s) => ballSvg(s) },
   att: { lab: 'Attacker', text: true, draw: (it, s) => tokenSvg(s, TEAM_COL, it.label || '') },
   def: { lab: 'Defender', text: true, draw: (it, s) => tokenSvg(s, OPP_COL, it.label || '') },
@@ -97,14 +103,14 @@ export function drillScale(w, h) { return Math.max(.6, Math.min(2.2, Math.max(w,
 export const BOARD_SC = 2.6;
 
 // Board item drawing. players: id -> {num, name, short, pos}
-export function boardItem(it, sc, players) {
+export function boardItem(it, sc, players, sport = null) {
   if (it.kind === 'us') {
     const p = players && players[it.pid];
     const gk = p ? p.pos === 'GK' : it.role === 'GK';
     const name = p ? (p.short || p.name || '') : (it.role || '');
     return tokenSvg(sc, gk ? GK_COL : TEAM_COL, p ? p.num : '', name.length > 12 ? name.slice(0, 11) + '…' : name);
   }
-  if (it.kind === 'opp') return tokenSvg(sc, OPP_COL, it.label || '', '');
+  if (it.kind === 'opp') return tokenSvg(sc, oppColour(sport), it.label || '', '');
   const e = EQUIP[it.kind]; return e ? e.draw(it, sc) : '';
 }
 const isText = it => it.kind === 'us' || it.kind === 'opp' || (EQUIP[it.kind] && EQUIP[it.kind].text);
@@ -115,12 +121,12 @@ export const boardScale = sport => pack(sport).surface.sc;
 // Static SVG of one board frame (thumbnails, print, share page).
 export function frameSvg(f, players, { orient = 'v', cls = '', style = '', overlay = '', underlay = '', hide = null, attrs = '', sport = null } = {}) {
   const sc = pack(sport).surface.sc; const pf = newPfx();
-  const items = (f.items || []).filter(it => !hide || !hide(it)).map(it => `<g transform="translate(${it.x} ${it.y}) rotate(${(it.r || 0) + (orient === 'h' && isText(it) ? -90 : 0)})">${boardItem(it, sc, players)}</g>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${boardViewBox(orient, sport)}" class="${cls}" style="background:#16502F;${style}" ${attrs}>${arrowDefs(pf)}<g transform="${orient === 'h' ? rotH(sport) : ''}">${pitchFull(sport)}${(f.arrows || []).map(a => arrowSvg(a, sc, false, pf)).join('')}${underlay}${items}${overlay}</g></svg>`;
+  const items = (f.items || []).filter(it => !hide || !hide(it)).map(it => `<g transform="translate(${it.x} ${it.y}) rotate(${(it.r || 0) + (orient === 'h' && isText(it) ? -90 : 0)})">${boardItem(it, sc, players, sport)}</g>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${boardViewBox(orient, sport)}" class="${cls}" style="background:${surfaceBg(sport)};${style}" ${attrs}>${arrowDefs(pf, sport)}<g transform="${orient === 'h' ? rotH(sport) : ''}">${pitchFull(sport)}${(f.arrows || []).map(a => arrowSvg(a, sc, false, pf, sport)).join('')}${underlay}${items}${overlay}</g></svg>`;
 }
 export function drillSvg(d, { cls = '', style = '' } = {}) {   // d.sport: futsal drills draw a futsal pitch
   const sc = drillScale(d.w, d.h); const pf = newPfx();
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${d.w + 4} ${d.h + 4}" class="${cls}" style="background:#16502F;${style}">${arrowDefs(pf)}${areaBg(d.w, d.h, d.preset, d.sport)}${(d.arrows || []).map(a => arrowSvg(a, sc, false, pf)).join('')}${(d.items || []).map(it => `<g transform="translate(${it.x} ${it.y}) rotate(${it.r || 0})">${(EQUIP[it.kind] || EQUIP.disc).draw(it, sc)}</g>`).join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${d.w + 4} ${d.h + 4}" class="${cls}" style="background:${surfaceBg(d.sport)};${style}">${arrowDefs(pf, d.sport)}${areaBg(d.w, d.h, d.preset, d.sport)}${(d.arrows || []).map(a => arrowSvg(a, sc, false, pf, d.sport)).join('')}${(d.items || []).map(it => `<g transform="translate(${it.x} ${it.y}) rotate(${it.r || 0})">${(EQUIP[it.kind] || EQUIP.disc).draw(it, sc)}</g>`).join('')}</svg>`;
 }
 
 /* ---------- Touch canvas ----------
@@ -164,9 +170,10 @@ export class Canvas {
     // A finger needs about 44 px. Hit circles are at least 22 px in radius on screen whatever the drawing scale.
     const rc = this.svg.getBoundingClientRect(); const vv = vb.split(' '); const pxPer = Math.min((rc.width || 0) / (+vv[2] || 1), (rc.height || 1e9) / (+vv[3] || 1)); const minR = pxPer ? 22 / pxPer : 0; this.minR = minR;
     const rot = this.o.orient && this.o.orient() === 'h' ? (this.o.rot ? this.o.rot() : rotH()) : '';
-    let h = arrowDefs(this.pf) + `<g id="cg" transform="${rot}"><g>${this.o.bg()}</g><g>`;
-    (m.arrows || []).forEach(a => h += arrowSvg(a, sc, this.sel === a.id, this.pf));
-    if (this.drawing) h += arrowSvg(this.drawing, sc, false, this.pf);
+    const sp = this.o.sport ? this.o.sport() : null;
+    let h = arrowDefs(this.pf, sp) + `<g id="cg" transform="${rot}"><g>${this.o.bg()}</g><g>`;
+    (m.arrows || []).forEach(a => h += arrowSvg(a, sc, this.sel === a.id, this.pf, sp));
+    if (this.drawing) h += arrowSvg(this.drawing, sc, false, this.pf, sp);
     h += '</g><g>';
     (m.items || []).forEach(it => {
       const big = it.kind === 'us' || it.kind === 'opp' || ['att', 'def', 'neu', 'gk', 'coach'].includes(it.kind);

@@ -2,14 +2,14 @@
 import * as S from '../store.js';
 import { PHASES, PHASE_KEYS, DRILL_TYPES, INTERVENTIONS, CORNERS, DIRECTION } from '../store.js';
 import { esc, icon, uid, clone, bindFields, actions, debounce, confirmSheet, toast, sheet, closeSheet, shareFile, fmtD } from '../util.js';
-import { Canvas, EQUIP, ARROWS, CONE_COLOURS, areaBg, drillScale, svgToPng } from '../pitch.js';
+import { Canvas, EQUIP, ARROWS, CONE_COLOURS, areaBg, drillScale, svgToPng, surfaceBg } from '../pitch.js';
 import { pack, sportId } from '../sports/index.js';
 import { drillChallenges, box, chalJump, paintChal } from '../challenges.js';
 import { printDrill } from '../print.js';
 import { saveDrillSketch } from './sketch.js';
 
-const KIT = ['disc', 'cone', 'mannequin', 'pole', 'hurdle', 'ladder', 'minigoal', 'goal', 'ball', 'att', 'def', 'neu', 'gk', 'coach', 'zone', 'text'];
-const ROTATABLE = ['mannequin', 'hurdle', 'ladder', 'minigoal', 'goal', 'zone'];
+const KIT_FB = ['disc', 'cone', 'mannequin', 'pole', 'hurdle', 'ladder', 'minigoal', 'goal', 'ball', 'att', 'def', 'neu', 'gk', 'coach', 'zone', 'text'];
+const ROTATABLE = ['mannequin', 'hurdle', 'ladder', 'minigoal', 'goal', 'fgoal', 'zone'];
 const kitIcon = k => {
   if (k.startsWith('arrow:')) { const a = ARROWS[k.slice(6)]; return `<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="18" x2="18" y2="6" stroke="${a.c}" stroke-width="2.4" stroke-dasharray="${a.d ? a.d.split(' ').map(n => n * 3).join(' ') : ''}" stroke-linecap="round"/><path d="M18 6l-6 1 5 5z" fill="${a.c}"/></svg>`; }
   if (k === 'select') return icon('hand');
@@ -33,6 +33,7 @@ export default function drillView(el, [id, fromSession], ctx) {
   const t = S.team(); const T = t.id;
   d.links ||= {}; d.corners ||= {}; d.interventions ||= []; d.items ||= []; d.arrows ||= [];
   ctx.setTop({ back, title: d.name || 'Drill', sub: d.type });
+  const KIT = (d.sport && pack(d.sport).kit) || KIT_FB;
   const save = debounce(() => { if (d.tplPristine) d.tplPristine = false; S.put(d); }, 400);
   let colour = S.meta().coneColour || '#F2B705';
   const ps = S.principles(T); const linked = new Set(S.drillLinks(d, T));
@@ -96,7 +97,7 @@ export default function drillView(el, [id, fromSession], ctx) {
   const cv = new Canvas(svg, {
     model: () => d, size: () => [d.w, d.h], bg: () => areaBg(d.w, d.h, d.preset, d.sport), scale: () => drillScale(d.w, d.h),
     viewBox: () => `-2 -2 ${d.w + 4} ${d.h + 4}`,
-    drawItem: (it, sc) => (EQUIP[it.kind] || EQUIP.disc).draw(it, sc),
+    drawItem: (it, sc) => (EQUIP[it.kind] || EQUIP.disc).draw(it, sc), sport: () => d.sport,
     newItem: (kind, x, y) => {
       const it = { id: uid(), kind, x, y, r: 0 };
       if (kind === 'disc' || kind === 'cone') it.color = colour;
@@ -158,7 +159,7 @@ export default function drillView(el, [id, fromSession], ctx) {
     pan: a => { const [x, y] = a.split(',').map(Number); cv.pan(x * .4, y * .4); },
     undo: () => { if (!undo.length) return; const p = JSON.parse(undo.pop()); d.items = p.items; d.arrows = p.arrows; snap = JSON.stringify(p); cv.sel = null; save(); cv.render(); insp(); chal(); el.querySelector('#undoB').disabled = !undo.length; },
     clearArrows: () => { if (!d.arrows.length) return; d.arrows = []; cv.o.changed(); cv.render(); },
-    png: async () => { if (cv.zoom) { cv.setZoom(false); el.querySelector('#zoomB').classList.remove('on'); el.querySelector('#panB').style.display = 'none'; } try { await shareFile(await svgToPng(svg), (d.name || 'drill').replace(/[^\w\- ]+/g, '') + '.png', d.name); } catch (e) { toast('Could not make the image on this device'); } },
+    png: async () => { if (cv.zoom) { cv.setZoom(false); el.querySelector('#zoomB').classList.remove('on'); el.querySelector('#panB').style.display = 'none'; } try { await shareFile(await svgToPng(svg, 1400, surfaceBg(d.sport)), (d.name || 'drill').replace(/[^\w\- ]+/g, '') + '.png', d.name); } catch (e) { toast('Could not make the image on this device'); } },
     print: () => { save.flush(); printDrill(d, T); },
     saveTo: () => { save.flush(); saveDrillSketch(d); },
     delSketch: async () => { if (await confirmSheet('Delete this sketch?', '')) { S.del(d.id); location.hash = '#/sketch'; } },
