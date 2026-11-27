@@ -68,7 +68,7 @@ export const EQUIP = {
   ball: { lab: 'Ball', draw: (it, s) => ballSvg(s) },
   att: { lab: 'Attacker', text: true, draw: (it, s) => tokenSvg(s, TEAM_COL, it.label || '') },
   def: { lab: 'Defender', text: true, draw: (it, s) => tokenSvg(s, OPP_COL, it.label || '') },
-  neu: { lab: 'Neutral', text: true, draw: (it, s) => tokenSvg(s, '#F2B705', it.label || '', '#1b1400') },
+  neu: { lab: 'Neutral', text: true, draw: (it, s) => tokenSvg(s, '#F2B705', it.label || '', '', '#1b1400') },
   gk: { lab: 'Keeper', text: true, draw: (it, s) => tokenSvg(s, GK_COL, it.label || '') },
   coach: { lab: 'Coach', text: true, draw: (it, s) => tokenSvg(s, '#222', it.label || 'C') },
   zone: { lab: 'Zone', draw: it => `<rect x="${-(it.zw || 6) / 2}" y="${-(it.zh || 4) / 2}" width="${it.zw || 6}" height="${it.zh || 4}" fill="rgba(255,255,255,.14)" stroke="#fff" stroke-width=".15" stroke-dasharray=".6 .4"/>` },

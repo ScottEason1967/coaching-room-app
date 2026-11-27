@@ -1,6 +1,6 @@
 // Printable pages (A4). Uses the browser's print dialog, which also saves as PDF.
 import * as S from './store.js';
-import { PHASES, INTERVENTIONS, CORNERS, TAGS, DIRECTION } from './store.js';
+import { PHASES, INTERVENTIONS, CORNERS, TAGS, DIRECTION, tagsFor } from './store.js';
 import { esc, nl2br, fmtDY, lines } from './util.js';
 import { frameSvg, drillSvg, EQUIP } from './pitch.js';
 import { sessionStats, sessionKit } from './challenges.js';
@@ -67,7 +67,7 @@ export function matchHtml(m) {
     + `<h2>What wins us the game</h2><ol>${lines(p.keys).map(k => `<li>${esc(k)}</li>`).join('')}</ol>
        <h2>Their threat and our answer</h2><p>${nl2br(p.threat)}</p>
        ${p.first || p.planB || p.subs || p.whatIf ? `<h2>Match management</h2><table>${rows([['First ten minutes', p.first], ['Plan B', p.planB], ['Substitutions', p.subs], ['What if…', p.whatIf]])}</table>` : ''}
-       <h2>How they play</h2><p>${Object.keys(TAGS).filter(k => (m.tags || {})[k]).map(k => `<b>${TAGS[k].lab}:</b> ${esc(m.tags[k])}`).join(' · ')}</p>
+       <h2>How they play</h2><p>${(TG => Object.keys(TG).filter(k => (m.tags || {})[k]).map(k => `<b>${TG[k].lab}:</b> ${esc(m.tags[k])}`).join(' · '))(tagsFor(S.get(m.team)))}</p>
        <table>${rows([['In possession', o.ip], ['Out of possession', o.op], ['When they win it', o.ta], ['When they lose it', o.td], ['Set pieces', o.sp], ['Key individuals', o.people]])}</table>
        <h2>Our plan</h2><table>${rows([['In possession', p.ip], ['Out of possession', p.op], ['Our set pieces', p.sp], ['Their set pieces', p.spAgainst], ['Unit jobs', p.units], ['Selection', p.selection], ['Team talk', p.talk]])}</table>
        ${p.targets || p.timeline || p.staffRoles || p.halftime ? `<h2>On the day</h2><table>${rows([['Team targets', p.targets], ['Timeline', p.timeline], ['Staff roles', p.staffRoles], ['Half-time', p.halftime]])}</table>` : ''}

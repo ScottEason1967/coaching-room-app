@@ -1,6 +1,6 @@
 // Tactics board: free movement, frames you can play through, arrows, opposition, set pieces.
 import * as S from '../store.js';
-import { PHASES } from '../store.js';
+import { PHASES, phaseKeys } from '../store.js';
 import { esc, icon, uid, clone, actions, sheet, closeSheet, confirmSheet, toast, debounce, shareFile, fmtAgo } from '../util.js';
 import { Canvas, boardItem, pitchFull, frameSvg, boardViewBox, ARROWS, svgToPng, surfaceBg, oppColour, TEAM_COL, GK_COL } from '../pitch.js';
 import { pack, aspect, rotH } from '../sports/index.js';
@@ -130,7 +130,7 @@ export default function boardView(el, [id], ctx) {
         <div class="card stack tight">
           <div class="h3">This frame</div>
           <label class="field"><span>Name</span><input type="text" id="fN"></label>
-          <label class="field"><span>Phase</span><select id="fP"><option value="">Not set</option>${Object.entries(PHASES).map(([k, p]) => `<option value="${k}">${p.lab}</option>`).join('')}</select></label>
+          <label class="field"><span>Phase</span><select id="fP"><option value="">Not set</option>${phaseKeys(team).map(k => [k, PHASES[k]]).map(([k, p]) => `<option value="${k}">${p.lab}</option>`).join('')}</select></label>
           <label class="field"><span>Coaching notes for this moment</span><textarea id="fT" placeholder="What should players see and do here?"></textarea></label>
         </div>
         <details class="card"><summary class="h3" style="cursor:pointer">Board settings</summary><div class="stack tight" style="margin-top:10px">

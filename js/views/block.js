@@ -2,7 +2,7 @@
 // Sessions fall into a block by date. This is the "short-term programme planning" the UEFA C
 // assesses and the start of the weekly/monthly/seasonal planning the Pro syllabus expects.
 import * as S from '../store.js';
-import { PHASES, PHASE_KEYS } from '../store.js';
+import { PHASES, PHASE_KEYS, phaseKeys } from '../store.js';
 import { esc, icon, today, addDays, fmtD, bindFields, actions, debounce, confirmSheet, toast, sheet, closeSheet, uid } from '../util.js';
 import { createSession } from './session.js';
 import { pickDrill } from './drill.js';
@@ -73,7 +73,7 @@ export default function blockView(el, [id], ctx) {
       <label class="field"><span>Block title: what the team will be able to do by the end</span><input type="text" data-f="title" placeholder="e.g. Play through a high press without going long by default" ${b.title ? '' : 'autofocus'}></label>
       <div class="grid2" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="field"><span>Starts</span><input type="date" data-f="start"></label><label class="field"><span>Weeks</span><input type="number" inputmode="numeric" min="1" max="12" data-f="weeks"></label></div>
       <div class="field"><span>Principles this block is about (one or two)</span>
-        ${ps.length ? PHASE_KEYS.filter(k => ps.some(p => p.phase === k)).map(k => `<div class="tiny muted" style="margin-top:4px">${PHASES[k].lab}</div><div class="chips">${ps.filter(p => p.phase === k).map(p => `<button class="chip ${sel.has(p.id) ? 'on' : ''}" data-act="pr" data-arg="${p.id}">${esc(p.title || 'Untitled')}</button>`).join('')}</div>`).join('') : '<div class="small" style="color:var(--lamp)">No principles yet. <a href="#/model">Write your game model</a> first.</div>'}</div>
+        ${ps.length ? phaseKeys(T).filter(k => ps.some(p => p.phase === k)).map(k => `<div class="tiny muted" style="margin-top:4px">${PHASES[k].lab}</div><div class="chips">${ps.filter(p => p.phase === k).map(p => `<button class="chip ${sel.has(p.id) ? 'on' : ''}" data-act="pr" data-arg="${p.id}">${esc(p.title || 'Untitled')}</button>`).join('')}</div>`).join('') : '<div class="small" style="color:var(--lamp)">No principles yet. <a href="#/model">Write your game model</a> first.</div>'}</div>
       <label class="field"><span>Why now: what the reviews or the fixtures say</span><textarea data-f="aim" style="min-height:64px" placeholder="e.g. Not seen in the last three reviews; next four opponents all press high"></textarea></label>
     </div>
     <div class="card stack tight" id="weeks"><div class="h3">Week by week: what each week adds, and its sessions</div>

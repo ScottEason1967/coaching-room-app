@@ -3,6 +3,7 @@ import * as S from '../store.js';
 import { PHASES, DONE } from '../store.js';
 import { esc, icon, lines, today, fmtD, bindFields, actions, sheet, closeSheet, confirmSheet, debounce, toast } from '../util.js';
 import { reviewChallenges, sessionStats, chalJump, paintChal } from '../challenges.js';
+import { sportId } from '../sports/index.js';
 
 const WHY = { plan: 'The plan', delivery: 'My delivery', players: 'The players', opposition: 'The opposition', conditions: 'Numbers / conditions' };
 const SCORE = [[2, 'Yes', 'good'], [1, 'Partly', 'part'], [0, 'No', 'no']];
@@ -44,6 +45,7 @@ export function reviewGate(t, onClear, what = 'plan the next one') {
 export default function reviewView(el, [id], ctx) {
   const r = S.get(id);
   if (!r) { el.innerHTML = `<div class="empty">This analysis has been deleted.</div>`; ctx.setTop({ back: '#/analysis', title: 'Analysis' }); return; }
+  const FZ = sportId(S.get(r.team)) === 'futsal';
   const ref = S.get(r.refId); const t = r.team;
   const title = r.type === 'match' ? 'v ' + (ref ? ref.opponent : 'match') : (ref ? ref.theme || 'Session' : 'Session');
   ctx.setTop({ back: '#/analysis', title: (r.type === 'match' ? 'Match analysis' : 'Session analysis'), sub: title + ' · ' + fmtD(r.date) });
@@ -87,8 +89,8 @@ export default function reviewView(el, [id], ctx) {
     </div>
 
     ${r.type === 'match' ? `<div class="card stack"><div class="h3">The game</div>
-      <label class="field"><span>Goals, both ends: how each one happened (phase, principle, who was where)</span><textarea data-f="goalsHow" placeholder="1-0 (us, 23′): played out through the 6, switch to the right, back-post header. 1-1 (62′): lost it in our half pressing as individuals; no rest defence behind the 8s."></textarea></label>
-      <label class="field"><span>What you changed during the game, when, and whether it worked</span><textarea data-f="decisions" placeholder="e.g. 55′ dropped to a 4-4-2 to go long: stopped the bleeding but we never had the ball again. Should have gone to plan B at 30′ when the trigger was already there."></textarea></label>
+      <label class="field"><span>Goals, both ends: how each one happened (phase, principle, who was where)</span><textarea data-f="goalsHow" placeholder="${FZ ? '1-0 (us, 12′): beat their press through the pivot, lay-off, first-time finish at the back post. 1-1 (31′): lost it with the keeper up in our power play; nobody swarmed the ball.' : '1-0 (us, 23′): played out through the 6, switch to the right, back-post header. 1-1 (62′): lost it in our half pressing as individuals; no rest defence behind the 8s.'}"></textarea></label>
+      <label class="field"><span>What you changed during the game, when, and whether it worked</span><textarea data-f="decisions" placeholder="${FZ ? 'e.g. 34′ went to the power play at 2-1 down: kept the ball but shot from too far out. Should have used our timeout first to set the shape.' : 'e.g. 55′ dropped to a 4-4-2 to go long: stopped the bleeding but we never had the ball again. Should have gone to plan B at 30′ when the trigger was already there.'}"></textarea></label>
       <label class="field"><span>The two or three moments that decided it</span><textarea data-f="moments" style="min-height:56px"></textarea></label>
       ${(r.trained || []).length ? `<div id="trainedShowed"><div class="small">You trained ${r.trained.map(x => '“' + esc(x) + '”').join(', ')} this week.</div><div class="small" style="font-weight:600">Did it show in the game?</div>${seg('trainedShowed', r.trainedShowed)}</div>` : ''}
       <label class="field"><span>What they did that you didn’t expect <span class="muted">(goes in the opponent file)</span></span><textarea data-f="them" style="min-height:56px"></textarea></label>

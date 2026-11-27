@@ -1,10 +1,11 @@
+import * as FZ from './sports/futsal-library.js';
 // Match day templates: ways top coaches and The FA structure the day, the half-time break and the
 // plan. Written in our own words from the published source, with a link to each original. Using one
 // fills only the parts of the match plan that are still empty; anything Joe has written is kept.
 // Times are only those the source gives; "KO" is kick-off.
 
 // The extra parts of the match plan these templates fill (stored on m.plan).
-export const MATCH_FIELDS = {
+const FB_FIELDS = {
   whatIf: { lab: 'What if…', tab: 'plan', ph: 'Score early, concede early, go down to ten, leading or chasing with 15 to go: what changes?' },
   units: { lab: 'Unit jobs', tab: 'plan', ph: 'Goalkeeper, defenders, midfield, forwards: one or two jobs each against this opponent' },
   targets: { lab: 'Team targets', tab: 'day', ph: 'In possession, out of possession, and one mental or physical target. Check them at half-time.' },
@@ -13,7 +14,7 @@ export const MATCH_FIELDS = {
   halftime: { lab: 'Half-time plan', tab: 'day', ph: 'Who speaks first, how many points, how long' }
 };
 
-export const MATCH_TEMPLATES = [
+const FB_TEMPLATES = [
   {
     id: 'mt-fa-plan', name: 'The FA matchday game plan', part: 'plan',
     why: 'A plan to play the game, built on four questions: your coaching values, what you trained this week, how you want to attack, defend and transition (with “what if” scenarios), and your line-up and game-changers.',
@@ -90,7 +91,13 @@ export const MATCH_TEMPLATES = [
   }
 ];
 
-export const matchTplById = id => MATCH_TEMPLATES.find(t => t.id === id) || null;
-
-// Labels for every field a template can fill, for the "added to" message.
-export const FILL_LABEL = { ...Object.fromEntries(Object.entries(MATCH_FIELDS).map(([k, v]) => [k, v.lab])), subs: 'Substitutions', talk: 'Team talk', 'opp.people': 'Key individuals', src: 'Where this comes from' };
+export let MATCH_FIELDS = FB_FIELDS;
+export let MATCH_TEMPLATES = FB_TEMPLATES;
+const labels = f => ({ ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.lab])), subs: 'Substitutions', talk: 'Team talk', 'opp.people': 'Key individuals', src: 'Where this comes from' });
+export let FILL_LABEL = labels(FB_FIELDS);
+// Match-day fields and templates follow the team's sport.
+export function useMatchLibrary(sport) {
+  const fz = sport === 'futsal';
+  MATCH_FIELDS = fz ? FZ.MATCH_FIELDS : FB_FIELDS; MATCH_TEMPLATES = fz ? FZ.MATCH_TEMPLATES : FB_TEMPLATES; FILL_LABEL = labels(MATCH_FIELDS);
+}
+export const matchTplById = id => FB_TEMPLATES.find(t => t.id === id) || FZ.MATCH_TEMPLATES.find(t => t.id === id) || null;

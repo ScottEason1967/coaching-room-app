@@ -1,0 +1,71 @@
+# Futsal game model (Nov 2026): futsal teams get the power play and fly-keeper moments, futsal wording on
+# the Shape tab and in the principle editor, and can start from sourced draft principles. Football unchanged.
+import asyncio, re
+from playwright.async_api import async_playwright
+U = 'http://localhost:8765/'
+fails = []
+def check(name, ok, extra=''):
+    print(('ok   ' if ok else 'FAIL ') + name, extra)
+    if not ok: fails.append(name)
+async def go(pg, h): await pg.evaluate(f"location.hash='{h}'"); await pg.wait_for_timeout(450)
+
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        ctx = await b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block')
+        pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(U + 'index.html'); await pg.wait_for_timeout(800)
+        await pg.evaluate("import('./js/store.js').then(S => S.setMeta('startHereDone', true))")
+        # football first: unchanged
+        await go(pg, '#/model')
+        tabs = await pg.evaluate("[...document.querySelectorAll('[role=tablist] .chip')].map(c => c.textContent.trim())")
+        check('football: five moments plus Shape, no power play', len(tabs) == 6 and not any('Power play' in t for t in tabs), tabs)
+        check('football: no starter card', await pg.locator('#starters').count() == 0)
+        await pg.click('[data-act=phase][data-arg=shape]'); await pg.wait_for_timeout(300)
+        opts = await pg.evaluate("[...document.querySelectorAll('[data-f=\"style.press\"] option')].map(o => o.textContent)")
+        check('football: defend-from options unchanged', opts == ['Not set', 'high press', 'mid block', 'low block', 'depends on opponent'], opts)
+        await pg.click('[data-act=phase][data-arg=ip]'); await pg.wait_for_timeout(300)
+        # futsal team
+        await go(pg, '#/team/new'); await pg.click('#tSp [data-sp="futsal"]'); await pg.fill('#tN', 'Newcastle Futsal'); await pg.click('#tGo'); await pg.wait_for_timeout(600)
+        await go(pg, '#/model')
+        tabs = await pg.evaluate("[...document.querySelectorAll('[role=tablist] .chip')].map(c => c.textContent.trim())")
+        check('futsal: power play and fly keeper moments', any(t.startswith('Power play (5 v 4)') for t in tabs) and any(t.startswith('Against a fly keeper (4 v 5)') for t in tabs), tabs)
+        check('futsal: empty model offers the drafts', await pg.locator('#starters [data-act=starters]').count() == 1)
+        await pg.click('[data-act=phase][data-arg=shape]'); await pg.wait_for_timeout(300)
+        sh = await pg.evaluate("""({ build: [...document.querySelectorAll('[data-f="style.build"] option')].map(o => o.textContent), press: [...document.querySelectorAll('[data-f="style.press"] option')].map(o => [o.value, o.textContent]), rest: document.querySelector('[data-f="style.restdef"]').placeholder, roles: [...document.querySelectorAll('[data-f^="roles."]')].map(e => e.closest('label').querySelector('span').textContent) })""")
+        check('futsal: futsal wording on the Shape tab', 'play out short from the keeper' in sh['build'] and ['high press', 'full-pitch press'] in sh['press'] and 'fixo' in sh['rest'] and 'centre-back' not in sh['rest'], sh)
+        check('futsal: roles named in full', 'Pivot' in sh['roles'] and 'Fixo' in sh['roles'], sh['roles'])
+        await pg.select_option('[data-f="style.press"]', 'mid block'); await pg.wait_for_timeout(600)
+        st = await pg.evaluate("import('./js/store.js').then(S => S.team().style.press)")
+        check('futsal: style keeps the values the match-plan checks use', st == 'mid block', st)
+        await pg.click('[data-act=phase][data-arg=ip]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-act=starters]'); await pg.wait_for_timeout(600)
+        ps = await pg.evaluate("import('./js/store.js').then(S => S.principles(S.team().id).map(p => ({ ph: p.phase, t: p.title, s: p.status, src: p.src && p.src.url })))")
+        check('futsal: 23 drafts added', len(ps) == 23, len(ps))
+        check('futsal: every draft has a source link and is a draft', all(x['src'] and x['src'].startswith('https://') and x['s'] == 'draft' for x in ps))
+        check('futsal: every moment has at least one', {x['ph'] for x in ps} == {'ip', 'op', 'ta', 'td', 'sp', 'pp', 'pk'})
+        check('futsal: drafts card gone once added', await pg.locator('#starters').count() == 0)
+        await pg.click('[data-act=phase][data-arg=pp]'); await pg.wait_for_timeout(300)
+        body = await pg.inner_text('.content')
+        check('futsal: power play tab lists its principles', 'House or dice' in body and 'Make the extra player count' in body, body[:200])
+        await pg.click('text=House or dice'); await pg.wait_for_timeout(500)
+        check('futsal: principle shows its source', 'Fly goalkeeping in futsal' in await pg.inner_text('#pSrc'))
+        ph = await pg.evaluate("[...document.querySelectorAll('[data-f=phase] option')].map(o => o.value)")
+        check('futsal: phase list includes power play', 'pp' in ph and 'pk' in ph, ph)
+        opts = await pg.evaluate("[...document.querySelectorAll('#thSel option')].map(o => o.textContent).join(' | ')")
+        check('futsal: practice ideas offer futsal themes only', 'Power play (5 v 4)' in opts and 'Crossing' not in opts and 'final third' not in opts, opts)
+        ph_t = await pg.evaluate("document.querySelector('[data-f=title]').placeholder + ' | ' + document.querySelector('[data-f=ifNot]').placeholder")
+        check('futsal: futsal examples in the editor', 'keeper' in ph_t and 'the 9' not in ph_t, ph_t)
+        await pg.screenshot(path='shots/futsal-principle.png', full_page=True)
+        await go(pg, '#/model'); await pg.click('[data-act=phase][data-arg=ip]'); await pg.wait_for_timeout(300)
+        await pg.screenshot(path='shots/futsal-model.png', full_page=True)
+        chal = await pg.evaluate("import('./js/challenges.js').then(C => import('./js/store.js').then(S => C.modelChallenges(S.team().id).map(q => q.text || q.q || JSON.stringify(q))))")
+        check('model check: no "no principles yet" flags once the drafts are in', not any('no principles yet' in str(c) for c in chal), chal[:3])
+        # back to football: model check does not ask for a power play
+        await pg.evaluate("import('./js/store.js').then(S => S.setTeam('t-thornaby'))"); await go(pg, '#/model')
+        chal = await pg.evaluate("import('./js/challenges.js').then(C => C.modelChallenges('t-thornaby').map(q => JSON.stringify(q)))")
+        check('football: model check never mentions a power play', not any('Power play' in c or 'fly keeper' in c for c in chal))
+        check('no page errors', not errs, errs)
+        await b.close()
+    print('FAILS:', fails)
+asyncio.run(main())

@@ -9,6 +9,9 @@ import * as S from './store.js';
 import * as cloud from './cloud.js';
 import { esc, sheet, closeSheet, toast, today } from './util.js';
 import { focusField } from './challenges.js';
+import { pathSport } from './views/more.js';
+// Futsal wording where the football text would be wrong.
+const FZ = () => (S.team() || {}).sport === 'futsal';
 
 const LOOP = 'Model → Programme → Session → Match → Analysis → Model';
 const st = (text, show, tab) => { const o = { text }; if (show) o.show = show; if (tab) o.tab = tab; return o; };
@@ -121,8 +124,8 @@ const board = () => ({
     st('**Play** runs the frames through one after another so you can see the move. You need at least two frames. On a phone the page moves so the whole pitch is in view while it plays.', '[data-act="play"]'),
     st('**Frame** opens a menu: duplicate this frame, move it earlier or later, clear its arrows, or delete it.', '[data-act="frameMenu"]'),
     st('**Zoom** magnifies the pitch (arrow buttons appear so you can move around it). The button that says **Upright** or **Sideways** turns the pitch the other way. **Undo** takes back your last change.', '[data-act="zoom"]'),
-    st('**Opposition** (the dropdown above the pitch): pick a shape and all eleven opponents go on every frame, with their positions on them. Pick **None** to take them off every frame. If you have moved any of them, it asks first, so you don’t lose that by accident.', '#oppSel'),
-    st('**Shapes**: one tap puts all eleven opponents on every frame in a shape (4-4-2, 4-3-3, 5-3-2 and others), with their positions shown on them if you want. **Take the opponents off** clears them from every frame. Underneath, one tap puts our team into a formation on this frame, keeping the same players on where it can. Arrows and the ball stay where they are.', '[data-act="shape"]'),
+    st(`**Opposition** (the dropdown above the pitch): pick a shape and all ${FZ() ? 'five' : 'eleven'} opponents go on every frame, with their positions on them. Pick **None** to take them off every frame. If you have moved any of them, it asks first, so you don’t lose that by accident.`, '#oppSel'),
+    st(`**Shapes**: one tap puts all ${FZ() ? 'five opponents on every frame in a shape (diamond, box, 3-1, 4-0, presses and the fly keeper)' : 'eleven opponents on every frame in a shape (4-4-2, 4-3-3, 5-3-2 and others)'}, with their positions shown on them if you want. **Take the opponents off** clears them from every frame. Underneath, one tap puts our team into a formation on this frame, keeping the same players on where it can. Arrows and the ball stay where they are.`, '[data-act="shape"]'),
     st('**Tap a player** to open the inspector. You can **Swap for** another player from the squad (it changes every frame of the board), or **Take off the pitch**. Opponents and labels have a text box for their number or words.', '#insp'),
     st('The **bench chips** under the inspector (“Not on the pitch · tap to bring on”) are squad players who are not in this frame. Tap one to put them on.', '#insp'),
     st('**Image** saves the pitch as a picture, **Print** prints every frame, and **Link** makes a private staff link (it needs cloud sync).', '[data-act="png"]'),
@@ -259,7 +262,7 @@ const drill = () => ({
   loop: `Drills are what a session is built from: ${LOOP}. A drill should serve a principle, or it does not belong.`,
   steps: [
     st('**Name**, **Practice type**, **Area**, **Players** and **Minutes**. Area sets the real size of the pitch drawing; choose **Custom** for your own width and length.', 'name'),
-    st('**Practice type** matters: Skill (opposed), Small-sided game, Phase of play, Functional and Game (11v11) count as opposed, and the last four count as game-like. The Drill check asks different questions depending on the type.', 'type'),
+    st(`**Practice type** matters: Skill (opposed), Small-sided game, Phase of play, Functional and ${FZ() ? 'Game (5v5)' : 'Game (11v11)'} count as opposed, and the last four count as game-like. The Drill check asks different questions depending on the type.`, 'type'),
     st('**Area**: pick a standard area or Custom. The check works out the space per player from it.', '#area'),
     st('The **kit palette** is the strip of buttons above the diagram: **Move**, then the kit (**Disc**, **Cone**, **Mannequin**, **Pole**, **Hurdle**, **Ladder**, **Mini goal**, **Goal**, **Ball**, **Attacker**, **Defender**, **Neutral**, **Keeper**, **Coach**, **Zone**, **Label**) and the arrows **Pass**, **Run**, **Dribble**, **Press**. Pick an item, then tap the area to place it. Pick **Move** to drag things around.', '[aria-label="Kit"]'),
     st('The **Colour** circles set the colour of the next disc or cone you place. Tap one while a disc or cone is selected to recolour it.', '[data-col]'),
@@ -397,14 +400,14 @@ const player = () => ({
 /* -------------------------------------------------------- Pathway and more */
 const pathway = () => ({
   title: 'Pathway',
-  purpose: 'Where you are on the road from UEFA C to Pro, and the evidence you are building from the work you already do in the app.',
+  purpose: pathSport() === 'futsal' ? 'Where you are on the futsal route, from Introduction to Futsal to the UEFA Futsal diplomas, and the evidence you are building from the work you already do in the app.' : 'Where you are on the road from UEFA C to Pro, and the evidence you are building from the work you already do in the app.',
   loop: `Pathway sits outside the loop and collects from it: ${LOOP}. Your review lines and plans become your evidence.`,
   steps: [
     st('**Me as a coach**: write your strengths with evidence, your areas for development, and what you are working on now and how you will know. Rewrite it every few weeks; do not let it become a diary.', 'strengths'),
     st('The “me as a coach” lines you write in reviews collect under **Your last … reflections**. Use them to update the boxes above.', 'develop'),
     st('**What I’m working on now** is one line you can count, such as a maximum of three stoppages per practice.', 'workingOn'),
-    st('**UEFA C evidence so far** is counted for you from your plans and reviews across all teams: goals set, opposition analyses, blocks, planned questions, ball-rolling and more. You do not fill it in.', '.grid3'),
-    st('**Pro competences**: rate yourself from 1 (not started) to 4 (strong) on each line. Re-rate every few months; the **Rating history** shows your progress for course applications.', '[data-act="rate"]')
+    st(`**${pathSport() === 'futsal' ? 'Evidence so far' : 'UEFA C evidence so far'}** is counted for you from your plans and reviews across all teams: goals set, opposition analyses, blocks, planned questions, ball-rolling and more. You do not fill it in.`, '.grid3'),
+    st(`**${pathSport() === 'futsal' ? 'Futsal coaching competences' : 'Pro competences'}**: rate yourself from 1 (not started) to 4 (strong) on each line. Re-rate every few months; the **Rating history** shows your progress for course applications. **Which pathway** switches between football and futsal.`, '[data-act="rate"]')
   ]
 });
 
@@ -477,8 +480,8 @@ const more = () => ({
   steps: [
     st('**Add photo** puts your picture in the circle at the top right of every screen. Without one, your initials show there.', '#mePhoto'),
     st('**Your name** and **Initials**.', 'name'),
-    st('**My links** are your own quick links, shown in the menu under your initials (top right) and on your Pathway. England Football Learning is there to start with. To go straight to your UEFA C course, sign in there, open the course, copy the address from the browser and paste it into a new link. Only you see your links.', '#myLinks'),
-    st('**Pathway** is your road from UEFA C to Pro and the evidence you are building.', '.list [href="#/pathway"]'),
+    st('**My links** are your own quick links, shown in the menu under your initials (top right) and on your Pathway. England Football Learning is there to start with. To go straight to your course, sign in there, open the course, copy the address from the browser and paste it into a new link. Only you see your links.', '#myLinks'),
+    st(pathSport() === 'futsal' ? '**Pathway** is your futsal coaching route and the evidence you are building.' : '**Pathway** is your road from UEFA C to Pro and the evidence you are building.', '.list [href="#/pathway"]'),
     st('**Coaching logbook** records CPD and coaching hours.', '.list [href="#/logbook"]'),
     st('**Teams** lists every team you coach.', '.list [href="#/teams"]'),
     st('**Cloud sync and backup** shows whether you are synced and is where you download a backup.', '.list [href="#/cloud"]'),

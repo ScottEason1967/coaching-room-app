@@ -1,8 +1,9 @@
 // Session planner: theme from the game model, practices from the library, carried-forward change, DNA checks.
 import * as S from '../store.js';
-import { PHASES, PHASE_KEYS } from '../store.js';
+import { PHASES, PHASE_KEYS, phaseKeys } from '../store.js';
 import { esc, icon, uid, today, addDays, fmtD, fmtAgo, bindFields, actions, debounce, confirmSheet, toast } from '../util.js';
 import { drillSvg } from '../pitch.js';
+import { sportId } from '../sports/index.js';
 import { sessionChallenges, sessionStats, sessionKit, chalJump, paintChal } from '../challenges.js';
 import { printSession, kitLabel } from '../print.js';
 import { pickDrill } from './drill.js';
@@ -33,6 +34,7 @@ export default function sessionView(el, [id], ctx) {
   const s = S.get(id);
   if (!s) { ctx.setTop({ back: '#/training/sessions', title: 'Session' }); el.innerHTML = '<div class="empty">This session has been deleted.</div>'; return; }
   const T = s.team; s.blocks ||= []; s.principleIds ||= []; s.focusIds ||= [];
+  const FZ = sportId(S.get(T)) === 'futsal';
   const summary = () => s.date || s.time || s.venue ? [fmtD(s.date), s.time, s.venue].filter(Boolean).join(' · ') : 'Set the date, time and venue';
   const top = () => ctx.setTop({ back: '#/training/sessions', title: s.theme || 'New session', sub: summary(), onSub: () => { const d = el.querySelector('#sessDetails'); d.open = true; OPEN.add(s.id + ':details'); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
   top();
@@ -60,7 +62,7 @@ export default function sessionView(el, [id], ctx) {
     <div class="gl">
       <details id="sessDetails" data-fold="details" ${op('details', !s.theme || !s.date)}><summary class="gr"><span class="lbl">Theme, date and venue<small>${s.theme ? 'Tap the line under the title, or here, to change them' : 'Start with the theme'}</small>${S.editedBy(s, fmtAgo) ? `<small class="editedby" id="editedBy">${esc(S.editedBy(s, fmtAgo))}</small>` : ''}</span><span class="chev">›</span></summary>
       <div class="fold">
-        <label class="field"><span>Theme: what will the team be better at by the end?</span><input type="text" data-f="theme" placeholder="e.g. Playing out through the 6 against a two-player press" ${s.theme ? '' : 'autofocus'}></label>
+        <label class="field"><span>Theme: what will the team be better at by the end?</span><input type="text" data-f="theme" placeholder="${FZ ? 'e.g. Playing out from the keeper against a two-player press' : 'e.g. Playing out through the 6 against a two-player press'}" ${s.theme ? '' : 'autofocus'}></label>
         <div class="grid2" style="grid-template-columns:repeat(2,minmax(0,1fr))">
           <label class="field"><span>Date</span><input type="date" data-f="date"></label>
           <label class="field"><span>Time</span><input type="text" data-f="time" placeholder="19:00"></label>
@@ -69,7 +71,7 @@ export default function sessionView(el, [id], ctx) {
         </div></div></details>
       ${blk ? `<a class="gr" href="#/block/${blk.id}"><span class="lbl">${esc(blk.title || 'Untitled block')}<small>Week ${wk} of ${blk.weeks}${(blk.weeksPlan || [])[wk - 1] ? ` · this week: ${esc(blk.weeksPlan[wk - 1])}` : ''}</small></span><span class="v"><span class="mono">${wk}/${blk.weeks}</span><span class="chev">›</span></span></a>`
         : `<a class="gr" href="#/training/programme"><span class="lbl">Not in a training block<small>Plan one so sessions add up</small></span><span class="chev">›</span></a>`}
-      ${fold('principles', 'Principles', s.principleIds.length || '', `<div id="sessionPrinciples" class="stack tight">${ps.length ? PHASE_KEYS.filter(k => ps.some(p => p.phase === k)).map(k => `<div class="tiny muted">${PHASES[k].lab}</div><div class="chips">${ps.filter(p => p.phase === k).map(p => `<button class="chip ${sel.has(p.id) ? 'on' : ''}" data-act="pr" data-arg="${p.id}">${esc(p.title || 'Untitled')}</button>`).join('')}</div>`).join('') : '<div class="small" style="color:var(--lamp-text)">No principles yet. <a href="#/model">Write your game model</a> first: sessions are built from it.</div>'}</div>`, !s.principleIds.length, prNames.length ? esc(prNames.join(', ')) : 'What this session is about')}
+      ${fold('principles', 'Principles', s.principleIds.length || '', `<div id="sessionPrinciples" class="stack tight">${ps.length ? phaseKeys(T).filter(k => ps.some(p => p.phase === k)).map(k => `<div class="tiny muted">${PHASES[k].lab}</div><div class="chips">${ps.filter(p => p.phase === k).map(p => `<button class="chip ${sel.has(p.id) ? 'on' : ''}" data-act="pr" data-arg="${p.id}">${esc(p.title || 'Untitled')}</button>`).join('')}</div>`).join('') : '<div class="small" style="color:var(--lamp-text)">No principles yet. <a href="#/model">Write your game model</a> first: sessions are built from it.</div>'}</div>`, !s.principleIds.length, prNames.length ? esc(prNames.join(', ')) : 'What this session is about')}
     </div>
 
     ${lc ? `<div class="card stack tight" style="border-color:var(--lamp-line);background:var(--lamp-soft)"><div class="eyebrow" style="color:var(--lamp-text)">Carried forward from ${fmtD(lc.date)}</div><div class="small">“${esc(lc.change)}”</div><label class="check"><input type="checkbox" data-f="addresses"> This session acts on it</label>
@@ -93,7 +95,7 @@ export default function sessionView(el, [id], ctx) {
     </div>
 
     <div class="card stack tight">
-      <label class="field"><span>What I’m looking for tonight <span class="muted">(two or three things you could see or count)</span></span><textarea data-f="lookFor" style="min-height:56px" placeholder="e.g. CBs split on the keeper’s first touch; the 6 shows before the pass, not after; at least five played-out attacks reach the halfway line"></textarea></label>
+      <label class="field"><span>What I’m looking for tonight <span class="muted">(two or three things you could see or count)</span></span><textarea data-f="lookFor" style="min-height:56px" placeholder="${FZ ? 'e.g. The pivot is found within three passes of the keeper; the ala shows before the pass, not after; at least five first-time shots' : 'e.g. CBs split on the keeper’s first touch; the 6 shows before the pass, not after; at least five played-out attacks reach the halfway line'}"></textarea></label>
     </div>
 
     <div class="gl">

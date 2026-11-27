@@ -1,6 +1,6 @@
 // Game model: phases > principles > sub-principles, with versions and evidence.
 import * as S from '../store.js';
-import { PHASES, PHASE_KEYS, POP, popsFor } from '../store.js';
+import { PHASES, PHASE_KEYS, POP, popsFor, phaseKeys } from '../store.js';
 import { esc, icon, uid, fmtDY, fmtD, today, bindFields, actions, debounce, sheet, closeSheet, confirmSheet, toast, clone } from '../util.js';
 import { pack } from '../sports/index.js';
 import { modelChallenges, principleEvidence, box, chalJump, paintChal } from '../challenges.js';
@@ -17,7 +17,7 @@ export const versionCount = T => S.principles(T).reduce((a, p) => a + (p.history
 export default function model(el, params, ctx) {
   const t = S.team(); const T = t.id;
   ctx.setTop({ back: '#/teamhome', title: 'Game model', sub: 'How ' + t.name + ' play, phase by phase' });
-  const ph = S.meta().modelPhase || 'ip';
+  const PKS = phaseKeys(t); const ph = PKS.includes(S.meta().modelPhase) || S.meta().modelPhase === 'shape' ? S.meta().modelPhase : 'ip';
   const ps = S.principles(T); const list = ps.filter(p => p.phase === ph);
   const drafts = ps.filter(p => p.status !== 'agreed' && p.note).length;
   const roles = [...new Set((pack(t).systems[t.formation] || []).map(r => r[0]))];
@@ -26,11 +26,14 @@ export default function model(el, params, ctx) {
   el.innerHTML = `<div class="split wide-right"><div class="stack">
     <div class="row between"><div class="small muted">${ps.filter(p => p.status === 'agreed').length} of ${ps.length} principles agreed</div>
       <button class="btn sm" data-act="history">${icon('book')}Version ${versionCount(T) + 1} · history</button></div>${chalJump()}
-    <div class="chips scroll" role="tablist" aria-label="Phases">${PHASE_KEYS.map(k => `<button class="chip ${k === ph ? 'on' : ''}" role="tab" aria-selected="${k === ph}" data-act="phase" data-arg="${k}">${PHASES[k].lab} <span style="opacity:.7">${ps.filter(p => p.phase === k).length}</span></button>`).join('')}<button class="chip ${ph === 'shape' ? 'on' : ''}" data-act="phase" data-arg="shape">Shape &amp; roles</button></div>
+    <div class="chips scroll" role="tablist" aria-label="Phases">${PKS.map(k => `<button class="chip ${k === ph ? 'on' : ''}" role="tab" aria-selected="${k === ph}" data-act="phase" data-arg="${k}">${PHASES[k].lab} <span style="opacity:.7">${ps.filter(p => p.phase === k).length}</span></button>`).join('')}<button class="chip ${ph === 'shape' ? 'on' : ''}" data-act="phase" data-arg="shape">Shape &amp; roles</button></div>
     ${ph === 'shape' ? shapeHtml(t, roles, st) : `
     <div class="card stack tight"><div class="row between"><div class="eyebrow">Identity</div>${cb ? `<a class="tiny" href="#/block/${cb.id}">Block: ${esc(cb.title)} · week ${S.weekOf(cb, today())} of ${cb.weeks}</a>` : '<a class="tiny" href="#/training/programme">No block running</a>'}</div>
       <textarea data-f="identity" style="min-height:64px" placeholder="One paragraph: how ${esc(t.short || t.name)} play, what we always do, what we never do. Every principle below should follow from it."></textarea></div>
     ${drafts && list.some(p => p.note) ? `<div class="row nowrap small" style="gap:10px;color:var(--lamp-text);background:var(--lamp-soft);border:1px solid var(--lamp-line);border-radius:14px;padding:10px 12px">${icon('pen', 'style="width:18px;height:18px;flex:none;color:var(--lamp)"')}<span>These are starting points. Rewrite each in your own words, then mark it agreed.</span></div>` : ''}
+    ${!ps.length && (pack(t).starterPrinciples || []).length ? `<div class="card stack tight" id="starters"><div class="h3">Start from draft principles</div>
+      <p class="small" style="margin:0">${pack(t).starterPrinciples.length} short drafts across every moment, taken from FIFA, UEFA and England Football (national-team coaches and the technical studies of the World Cup and Futsal EURO), each with a link to its source. They are a starting point: rewrite them in your own words, delete what doesn’t fit, then mark them agreed.</p>
+      <button class="btn pri" data-act="starters">${icon('plus')}Add the draft principles</button></div>` : ''}
     ${list.length ? `<ol class="list" style="list-style:none;padding:0;margin:0">${list.map((p, i) => `<li><a class="card link stack tight" href="#/principle/${p.id}" style="text-decoration:none;display:flex">
       <div class="row nowrap" style="gap:12px;align-items:baseline"><span class="display" style="font-size:22px;color:${PHASES[p.phase].col}">${pad(i + 1)}</span><span class="display" style="font-size:24px;flex:1">${esc(p.title || 'Untitled')}</span>${p.status === 'agreed' ? '<span class="pill good">Agreed</span>' : '<span class="pill lamp">Draft</span>'}</div>
       ${p.why ? `<p class="small" style="margin:0;color:var(--text2)">${esc(p.why)}</p>` : ''}
@@ -52,23 +55,31 @@ export default function model(el, params, ctx) {
       const n = S.create('principle', T, { phase: ph, order: list.length, title: '', why: '', subs: [], status: 'draft', history: [] });
       location.hash = '#/principle/' + n.id;
     },
-    history: () => historySheet(T)
+    history: () => historySheet(T),
+    starters: () => {
+      if (S.principles(T).length) return ctx.refresh();
+      const per = {};
+      (pack(t).starterPrinciples || []).forEach(sp => { const o = per[sp.phase] = (per[sp.phase] || 0) + 1;
+        S.create('principle', T, { phase: sp.phase, order: o - 1, title: sp.title, why: sp.why, trigger: sp.trigger || '', subs: clone(sp.subs || []), pops: [...(sp.pops || [])], src: { ...sp.src }, status: 'draft', history: [], note: 'A draft from ' + sp.src.name.split(':')[0] + '. Rewrite it in your own words, then mark it agreed.' }); });
+      toast('Draft principles added'); ctx.refresh();
+    }
   });
   return () => saveT.flush();
 }
 
 function shapeHtml(t, roles, st) {
+  const PK = pack(t); const SP = PK.style || {}; const rl = r => PK.roleNames ? (PK.posLabel[r] || r) : r;
   return `<div class="card stack">
     <label class="field"><span>Base formation</span><select data-f="formation">${(pack(t).baseSystems || Object.keys(pack(t).systems)).map(f => `<option ${f === t.formation ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
     <div class="grid2">
-      <label class="field"><span>How we build</span><select data-f="style.build"><option value="">Not set</option>${['play out from back', 'mixed', 'direct'].map(o => `<option ${o === st.build ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
-      <label class="field"><span>Where we defend from</span><select data-f="style.press"><option value="">Not set</option>${['high press', 'mid block', 'low block', 'depends on opponent'].map(o => `<option ${o === st.press ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+      <label class="field"><span>How we build</span><select data-f="style.build"><option value="">Not set</option>${(SP.build || ['play out from back', 'mixed', 'direct'].map(o => [o, o])).map(([v, l]) => `<option value="${v}" ${v === st.build ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="field"><span>Where we defend from</span><select data-f="style.press"><option value="">Not set</option>${(SP.press || ['high press', 'mid block', 'low block', 'depends on opponent'].map(o => [o, o])).map(([v, l]) => `<option value="${v}" ${v === st.press ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>
-    <label class="field"><span>Rest defence: who stays back when we attack?</span><textarea data-f="style.restdef" placeholder="e.g. two centre-backs and the 6 stay behind the ball"></textarea></label>
+    <label class="field"><span>Rest defence: who stays back when we attack?</span><textarea data-f="style.restdef" placeholder="${esc(SP.restdef || 'e.g. two centre-backs and the 6 stay behind the ball')}"></textarea></label>
     <p class="tiny muted" style="margin:0">These feed the match-plan challenge: how you build is tested against how each opponent presses.</p>
   </div>
   <div class="card stack"><div class="h3">Positional roles in ${esc(t.formation)}</div>
-    ${roles.map(r => `<label class="field"><span>${esc(r)}</span><textarea data-f="roles.${esc(r)}" style="min-height:64px" placeholder="What do you expect of the ${esc(r)} in and out of possession?"></textarea></label>`).join('')}
+    ${roles.map(r => `<label class="field"><span>${esc(rl(r))}</span><textarea data-f="roles.${esc(r)}" style="min-height:64px" placeholder="What do you expect of the ${esc(rl(r))} in and out of possession?"></textarea></label>`).join('')}
   </div>`;
 }
 
@@ -86,7 +97,7 @@ function historySheet(T) {
 export function principleView(el, [id], ctx) {
   const p = S.get(id);
   if (!p) { ctx.setTop({ back: '#/model', title: 'Principle' }); el.innerHTML = '<div class="empty">This principle has been deleted.</div>'; return; }
-  const T = p.team; p.subs ||= []; p.history ||= []; p.pops ||= [];
+  const T = p.team; p.subs ||= []; p.history ||= []; p.pops ||= []; const EX = pack(S.get(T)).examples || {};
   const bds = S.boards(T).filter(b => b.type !== 'sketch' || b.id === p.boardId); const pops = popsFor(p.phase);
   ctx.setTop({ back: '#/model', title: p.title || 'New principle', sub: PHASES[p.phase].lab });
   const save = debounce(() => S.put(p), 400);
@@ -96,23 +107,24 @@ export function principleView(el, [id], ctx) {
 
   el.innerHTML = `<div class="split wide-right"><div class="stack">
     ${p.note ? `<div class="row nowrap small" style="gap:10px;color:var(--lamp-text);background:var(--lamp-soft);border:1px solid var(--lamp-line);border-radius:14px;padding:10px 12px"><span class="grow">${esc(p.note)}</span><button class="btn sm" data-act="clearNote">Done</button></div>` : ''}
+    ${p.src && p.src.url ? `<div class="small muted" id="pSrc">Source: <a href="${esc(p.src.url)}" target="_blank" rel="noopener">${esc(p.src.name)}</a></div>` : ''}
     <div class="card stack">
-      <div class="grid2"><label class="field"><span>Phase</span><select data-f="phase">${PHASE_KEYS.map(k => `<option value="${k}" ${k === p.phase ? 'selected' : ''}>${PHASES[k].lab}</option>`).join('')}</select></label>
+      <div class="grid2"><label class="field"><span>Phase</span><select data-f="phase">${phaseKeys(T).map(k => `<option value="${k}" ${k === p.phase ? 'selected' : ''}>${PHASES[k].lab}</option>`).join('')}</select></label>
         <div class="field"><span>Status</span><div class="seg"><button class="${p.status !== 'agreed' ? 'on part' : ''}" data-act="status" data-arg="draft">Draft</button><button class="${p.status === 'agreed' ? 'on good' : ''}" data-act="status" data-arg="agreed">Agreed</button></div></div></div>
-      <label class="field"><span>Principle (short, something players can remember)</span><input type="text" data-f="title" placeholder="e.g. Play out from the back" ${p.title ? '' : 'autofocus'}></label>
+      <label class="field"><span>Principle (short, something players can remember)</span><input type="text" data-f="title" placeholder="${esc(EX.title || 'e.g. Play out from the back')}" ${p.title ? '' : 'autofocus'}></label>
       <label class="field"><span>Why: what it means and why we do it</span><textarea data-f="why"></textarea></label>
-      <label class="field"><span>When: the trigger or cue that tells players it’s on</span><input type="text" data-f="trigger" placeholder="e.g. Keeper has it in their hands and their front two are split"></label>
-      <label class="field"><span>If it’s not on: what we do instead</span><input type="text" data-f="ifNot" placeholder="e.g. Go long to the 9 and squeeze up for the second ball"></label>
+      <label class="field"><span>When: the trigger or cue that tells players it’s on</span><input type="text" data-f="trigger" placeholder="${esc(EX.trigger || 'e.g. Keeper has it in their hands and their front two are split')}"></label>
+      <label class="field"><span>If it’s not on: what we do instead</span><input type="text" data-f="ifNot" placeholder="${esc(EX.ifNot || 'e.g. Go long to the 9 and squeeze up for the second ball')}"></label>
       <div class="field"><span>Principles of play it expresses <span class="muted">(course language)</span></span><div class="chips">${pops.map(k => `<button class="chip ${p.pops.includes(k) ? 'on' : ''}" data-act="pop" data-arg="${k}">${POP[k].lab}</button>`).join('')}</div></div>
-      <div class="field" id="themeRow"><span>Practice ideas: what is it about? <span class="muted">(links it to sessions from top coaches)</span></span>
+      ${pack(S.get(T)).ideas === false ? '' : `      <div class="field" id="themeRow"><span>Practice ideas: what is it about? <span class="muted">(links it to sessions from top coaches)</span></span>
         <div class="row" style="gap:8px;align-items:center"><select data-f="theme" id="thSel" style="flex:1;min-width:0"><option value="">${themeGuessed(p) ? 'Best guess: ' + esc(THEMES[themeOf(p)].lab) : 'Not set'}</option>${themesFor(p.phase).map(k => `<option value="${k}" ${p.theme === k ? 'selected' : ''}>${esc(THEMES[k].lab)}</option>`).join('')}<option value="none" ${p.theme === 'none' ? 'selected' : ''}>None of these</option></select>
-        ${themeOf(p) ? `<a class="btn sm" href="#/ideas/p/${p.id}" id="ideasFor">${icon('book')}${drillsForTheme(themeOf(p)).length + sessionsForTheme(themeOf(p)).length} ideas</a>` : ''}</div></div>
+        ${themeOf(p) ? `<a class="btn sm" href="#/ideas/p/${p.id}" id="ideasFor">${icon('book')}${drillsForTheme(themeOf(p)).length + sessionsForTheme(themeOf(p)).length} ideas</a>` : ''}</div></div>`}
       <label class="field"><span>Picture: a board that shows it</span><select data-f="boardId"><option value="">None yet</option>${bds.map(b => `<option value="${b.id}" ${b.id === p.boardId ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
       ${p.boardId && S.get(p.boardId) ? `<a class="tiny" href="#/board/${p.boardId}">Open the board</a>` : ''}
     </div>
     <div class="card stack"><div class="row between"><div class="h3">Sub-principles</div><button class="btn sm" data-act="addSub">${icon('plus')}Add</button></div>
       <p class="tiny muted" style="margin:0">What the principle looks like for each unit or moment. Put the finer detail (sub-sub-principles) one per line underneath.</p>
-      ${p.subs.length ? p.subs.map((s, i) => `<div class="card inset stack tight"><div class="row nowrap"><input type="text" data-f="subs.${i}.text" placeholder="e.g. Centre-backs split wide when the keeper has it"><button class="btn icon sm" data-act="upSub" data-arg="${i}" aria-label="Move up" ${i ? '' : 'disabled'}>${icon('up')}</button><button class="btn icon sm danger" data-act="delSub" data-arg="${i}" aria-label="Remove">${icon('x')}</button></div>
+      ${p.subs.length ? p.subs.map((s, i) => `<div class="card inset stack tight"><div class="row nowrap"><input type="text" data-f="subs.${i}.text" placeholder="${esc(EX.sub || 'e.g. Centre-backs split wide when the keeper has it')}"><button class="btn icon sm" data-act="upSub" data-arg="${i}" aria-label="Move up" ${i ? '' : 'disabled'}>${icon('up')}</button><button class="btn icon sm danger" data-act="delSub" data-arg="${i}" aria-label="Remove">${icon('x')}</button></div>
         <textarea data-f="subs.${i}.detail" style="min-height:56px" placeholder="Detail, one per line (optional)"></textarea></div>`).join('') : '<div class="small muted">None yet.</div>'}
     </div>
     <div class="card stack"><div class="row between"><div class="h3">Versions</div><button class="btn sm" data-act="version">Save a version</button></div>

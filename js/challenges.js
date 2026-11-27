@@ -5,7 +5,7 @@
 // It cannot tell a sharp principle from a vague one; that is what the questions are for.
 import * as S from './store.js';
 import { esc, lines, today, addDays, fmtD } from './util.js';
-import { OPPOSED, GAMELIKE, PHASES, CORNERS, POP } from './store.js';
+import { OPPOSED, GAMELIKE, PHASES, CORNERS, POP, phaseKeys } from './store.js';
 
 // A question: kind, text (first sentence is the headline, the rest is detail), src (where the idea
 // comes from), f (the field it is about: a data-f path, a #container id, or a #/route), tab (match tab).
@@ -52,6 +52,8 @@ export function focusField(f, root) {
 export function chalJump() { return ''; }
 // opts: { rec (holds the set-aside list), save(), repaint(), goTab(tab, f) }
 export function paintChal(el, list, title, sub, opts = {}) {
+  // Futsal coaches aren’t on the UEFA C: the same coaching standards, without the football course name.
+  if ((S.team() || {}).sport === 'futsal') list = list.map(q => q.src && /^UEFA C: /.test(q.src) ? { ...q, src: q.src.replace(/^UEFA C: /, 'Coaching: ') } : q);
   const rec = opts.rec || {}; const dismissed = rec.dismissed || [];
   const html = box(list, title, sub, dismissed);
   const c = el.querySelector('#chal'); if (c) c.innerHTML = html;
@@ -95,9 +97,9 @@ export function principleEvidence(p, t) {
 export function modelChallenges(t) {
   const team = S.get(t) || {}; const ps = S.principles(t); const out = [];
   if (!has(team.identity)) out.push(Q('ask', 'Identity: one paragraph on how this team plays and what it will never do. Every principle below should be explained by it.', 'Game model', 'identity'));
-  Object.entries(PHASES).forEach(([k, ph]) => {
+  phaseKeys(team.id ? team : null).map(k => [k, PHASES[k]]).forEach(([k, ph]) => {
     const n = ps.filter(p => p.phase === k).length;
-    if (!n) out.push(Q(k === 'sp' ? 'ask' : 'req', `${ph.lab}: no principles yet. How do you want the team to behave here?`, 'Game model'));
+    if (!n) out.push(Q(k === 'sp' || k === 'pp' || k === 'pk' ? 'ask' : 'req', `${ph.lab}: no principles yet. How do you want the team to behave here?`, 'Game model'));
     if (n > 5) out.push(Q('ask', `${ph.lab}: ${n} principles. Players carry three or four. Which of these are really sub-principles of another?`, 'Game model'));
   });
   const drafts = ps.filter(p => p.status !== 'agreed');
@@ -152,7 +154,7 @@ export function drillChallenges(d, t) {
   const n = +d.players || items.filter(i => ['att', 'def', 'neu', 'gk'].includes(i.kind)).length;
   if (n > 0 && d.preset !== 'full' && d.preset !== 'half' && d.w && d.h) {
     const a = (d.w * d.h) / n;
-    out.push(Q('ask', `Space: about ${Math.round(a)} m² per player (a full 11 v 11 pitch is about 325 m²). Does the area match the part of the pitch this principle lives in? Tighter means more pressure and quicker decisions.`, null, '#area'));
+    out.push(Q('ask', `Space: about ${Math.round(a)} m² per player (${d.sport === 'futsal' ? 'a 40 x 20 m futsal pitch with ten players is 80 m²' : 'a full 11 v 11 pitch is about 325 m²'}). Does the area match the part of the pitch this principle lives in? Tighter means more pressure and quicker decisions.`, null, '#area'));
   }
   return out;
 }
@@ -221,7 +223,8 @@ export function sessionChallenges(s, t) {
 export function threatened(m, t) {
   const tg = m.tags || {}; const o = m.opp || {}; const ps = S.principles(t); const hit = new Set();
   const grab = (phases, re) => ps.filter(p => phases.includes(p.phase) && re.test((p.title || '') + ' ' + (p.why || ''))).forEach(p => hit.add(p.id));
-  if (tg.press === 'high organised press' || tg.press === 'individual/unorganised') grab(['ip'], /out|build|keep|possession|through|goalkeeper|\bgk\b|\b6\b|link|ball/i);
+  if (tg.press === 'high organised press' || tg.press === 'individual/unorganised' || tg.press === 'full-pitch press') grab(['ip'], /out|build|keep|possession|through|goalkeeper|keeper|pivot|\bgk\b|\b6\b|link|ball/i);
+  if (tg.fly && tg.fly !== 'rarely') grab(['pk'], /./);
   if (tg.press === 'mid block' || tg.press === 'low block' || /4-5-1|block|\bsit\b/i.test(o.op || '')) grab(['ip'], /create|final|cross|width|wide|switch|overload|penetrat|chance|shot/i);
   if (tg.build === 'long/direct') grab(['op', 'td'], /second|aerial|duel|first contact|compact|drop|header|long|cover/i);
   if (tg.build === 'play out from back') grab(['op', 'ta'], /press|trigger|win|high|force|counter/i);
@@ -233,26 +236,39 @@ export function threatened(m, t) {
 }
 export function matchChallenges(m, t) {
   const team = S.get(t) || {}; const tg = m.tags || {}; const st = team.style || {}; const o = m.opp || {}; const p = m.plan || {}; const out = [];
+  const FZ = team.sport === 'futsal';
   const req = (c, txt, src, f, tab) => out.push(Q(c ? 'ok' : 'req', txt, src, f, tab));
   req(!!(o.ip && o.op), 'Describe how they play, both in and out of possession.', 'Opposition analysis', 'opp.ip', 'them');
   req(lines(p.keys).length >= 2, 'What wins you this game? At least two things, one per line.', null, 'plan.keys', 'plan');
   req(!!p.threat, 'What is their biggest threat, and what is your answer to it?', null, 'plan.threat', 'plan');
   req(has(p.planB), 'Plan B: what tells you it isn’t working (the trigger), and what you change. A plan with no plan B is a hope.', 'Match management', 'plan.planB', 'plan');
   if (!has(p.first)) out.push(Q('ask', 'The first ten minutes: what do you expect from them, and what do you want from us? Say it so the players can picture it.', 'Match management', 'plan.first', 'plan'));
-  if (!has(p.subs)) out.push(Q('ask', 'Substitutions: who comes on for what, and who moves where when they do? Decide it now, not in the 70th minute.', 'Match management', 'plan.subs', 'plan'));
+  if (!FZ) if (!has(p.subs)) out.push(Q('ask', 'Substitutions: who comes on for what, and who moves where when they do? Decide it now, not in the 70th minute.', 'Match management', 'plan.subs', 'plan'));
   const prev = S.previousMeetings(t, m);
   if (prev.length && !(o.ip || o.op)) out.push(Q('ask', `You’ve played ${m.opponent} before (${prev.map(x => fmtD(x.date)).join(', ')}). Start from last time’s analysis and review, then update it.`, 'Opponent file', '#oppFile', 'them'));
   const build = st.build || '';
-  if (build === 'play out from back' && tg.press === 'high organised press') out.push(Q('ask', 'They press high and organised, and you play out. Where is your free player? Which board frame shows the answer? What’s the trigger to go long instead?', null, 'plan.ip', 'plan'));
-  if (build === 'play out from back' && tg.press === 'individual/unorganised') out.push(Q('ask', 'Their press is individual and disorganised. How do you invite it, then play through the gaps it leaves? Who is the third player?', null, 'plan.ip', 'plan'));
-  if (['mid block', 'low block'].includes(tg.press) || /4-5-1|\bsit\b|block/i.test(o.op || '')) out.push(Q('ask', 'Against a block: how do you create overloads and win second balls? With bodies committed forward, what’s your rest defence if you lose it?', null, 'plan.ip', 'plan'));
-  if (tg.build === 'long/direct') out.push(Q('ask', 'They go long. Who wins first contact, who is set for the second ball, and is your 6 in the right place for it?', null, 'plan.op', 'plan'));
-  if (tg.aerial === 'weak') out.push(Q('ask', 'They’re weak in the air. Is there a crossing plan and a set-piece plan to use it? Who attacks the back post?', null, 'plan.ip', 'plan'));
-  if (tg.transition === 'dangerous on the counter') out.push(Q('ask', 'They hurt teams on the counter. When your full-backs push on, who is left, and where?', null, 'plan.op', 'plan'));
+  if (!FZ) if (build === 'play out from back' && tg.press === 'high organised press') out.push(Q('ask', 'They press high and organised, and you play out. Where is your free player? Which board frame shows the answer? What’s the trigger to go long instead?', null, 'plan.ip', 'plan'));
+  if (!FZ) if (build === 'play out from back' && tg.press === 'individual/unorganised') out.push(Q('ask', 'Their press is individual and disorganised. How do you invite it, then play through the gaps it leaves? Who is the third player?', null, 'plan.ip', 'plan'));
+  if (!FZ) if (['mid block', 'low block'].includes(tg.press) || /4-5-1|\bsit\b|block/i.test(o.op || '')) out.push(Q('ask', 'Against a block: how do you create overloads and win second balls? With bodies committed forward, what’s your rest defence if you lose it?', null, 'plan.ip', 'plan'));
+  if (!FZ) if (tg.build === 'long/direct') out.push(Q('ask', 'They go long. Who wins first contact, who is set for the second ball, and is your 6 in the right place for it?', null, 'plan.op', 'plan'));
+  if (!FZ) if (tg.aerial === 'weak') out.push(Q('ask', 'They’re weak in the air. Is there a crossing plan and a set-piece plan to use it? Who attacks the back post?', null, 'plan.ip', 'plan'));
+  if (!FZ) if (tg.transition === 'dangerous on the counter') out.push(Q('ask', 'They hurt teams on the counter. When your full-backs push on, who is left, and where?', null, 'plan.op', 'plan'));
   if (tg.transition === 'slow/blunt') out.push(Q('ask', 'Their transitions are slow. Can you win it back and attack before they reorganise? Is that in your plan?', null, 'plan.ip', 'plan'));
+  if (FZ) {
+    // Futsal prompts, from FIFA's World Cup analysis, UEFA's Futsal EURO 2026 observers and England Football.
+    if (!has(p.subs) && !has(p.lines)) out.push(Q('ask', 'Lines: who goes on together, for roughly how long, and who comes in for the power play? Decide it now, not in the last two minutes.', 'Match management', 'plan.lines', 'plan'));
+    if (build === 'play out from back' && tg.press === 'full-pitch press') out.push(Q('ask', 'They press the goal clearance and you play out. Where is the free player? UEFA’s observers saw quick hand passes from the keeper to the pivot as a low-risk way past a high press: is that in the plan?', null, 'plan.ip', 'plan'));
+    if (['mid block', 'low block'].includes(tg.press)) out.push(Q('ask', 'Against a block: circulate in their half, pull a player wide to open the middle for a runner, and work for first-time finishes. Who does what?', null, 'plan.ip', 'plan'));
+    if (tg.build === 'long/direct') out.push(Q('ask', 'They go long to their pivot. Who marks the pivot, and who covers the lay-off?', null, 'plan.op', 'plan'));
+    if (tg.transition === 'dangerous on the counter') out.push(Q('ask', 'They hurt teams on the counter. When we attack, who stays back, and is the keeper ready to come to the edge of the area to block?', null, 'plan.op', 'plan'));
+    if (tg.fly && tg.fly !== 'rarely' && !has(p.vFly)) out.push(Q('ask', 'They use a fly keeper. Where do you engage, diamond or box, and who closes down the keeper’s stronger foot?', null, 'plan.vFly', 'plan'));
+    if (!has(p.powerPlay)) out.push(Q('ask', 'Our power play: at what score and time do we use it, who is the fifth player, and what happens the moment we lose the ball?', null, 'plan.powerPlay', 'plan'));
+    if (!has(p.sp) && !has(p.setCalls)) out.push(Q('ask', 'Our set plays: kick-ins and corners. Which routine and code word, and the two or three options it gives against this marking?', null, 'plan.sp', 'plan'));
+    if (!has(p.fouls)) out.push(Q('ask', 'Who counts the fouls, and what changes for us at four and five?', 'Match management', 'plan.fouls', 'day'));
+  }
   const boards = (m.boardIds || []).map(S.get).filter(Boolean);
   if (tg.setpiece === 'high' && !boards.some(b => b.type === 'setpiece')) out.push(Q('ask', 'Set-piece threat is high and no set-piece board is attached. Plan who marks whom, on a board you can print.', null, '#boards', 'boards'));
-  if (!has(p.sp)) out.push(Q('ask', 'Our set pieces: corners, wide free kicks, throws. Which routine, and why against this keeper and this marking?', null, 'plan.sp', 'plan'));
+  if (!FZ) if (!has(p.sp)) out.push(Q('ask', 'Our set pieces: corners, wide free kicks, throws. Which routine, and why against this keeper and this marking?', null, 'plan.sp', 'plan'));
   if (!has(p.spAgainst)) out.push(Q('ask', 'Their set pieces: who marks whom, zonal or man, who stays up for the counter?', null, 'plan.spAgainst', 'plan'));
   if (!boards.length) out.push(Q('ask', 'No boards attached. Attach the shapes and set pieces you’ll use, so the printed plan and player pages carry them.', null, '#boards', 'boards'));
   const squad = (m.squadIds || []).filter(id => S.get(id));

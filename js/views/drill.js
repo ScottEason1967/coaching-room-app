@@ -1,6 +1,6 @@
 // Drill designer: real kit on a real-sized area, objective, principle links per team, four corners, STEP.
 import * as S from '../store.js';
-import { PHASES, PHASE_KEYS, DRILL_TYPES, INTERVENTIONS, CORNERS, DIRECTION } from '../store.js';
+import { PHASES, PHASE_KEYS, phaseKeys, DRILL_TYPES, drillTypes, INTERVENTIONS, CORNERS, DIRECTION } from '../store.js';
 import { esc, icon, uid, clone, bindFields, actions, debounce, confirmSheet, toast, sheet, closeSheet, shareFile, fmtD } from '../util.js';
 import { Canvas, EQUIP, ARROWS, CONE_COLOURS, areaBg, drillScale, svgToPng, surfaceBg } from '../pitch.js';
 import { pack, sportId } from '../sports/index.js';
@@ -46,7 +46,7 @@ export default function drillView(el, [id, fromSession], ctx) {
     <div class="card stack tight">
       <label class="field"><span>Name</span><input type="text" data-f="name"></label>${cr}
       <div class="grid2">
-        <label class="field"><span>Practice type</span><select data-f="type">${DRILL_TYPES.map(x => `<option ${x === d.type ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+        <label class="field"><span>Practice type</span><select data-f="type">${drillTypes(d.sport || (t && t.sport)).map(x => `<option ${x === d.type ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
         <label class="field"><span>Area</span><select id="area">${Object.entries(AREAS).map(([k, a]) => `<option value="${k}" ${k === (d.area || d.preset) ? 'selected' : ''}>${a[0]}</option>`).join('')}</select></label>
       </div>
       <div class="row" id="custom" style="${(d.area || d.preset) === 'custom' ? '' : 'display:none'}"><label class="field" style="width:110px"><span>Width (m)</span><input type="number" inputmode="decimal" id="cw" value="${d.w}" min="4" max="105"></label><label class="field" style="width:110px"><span>Length (m)</span><input type="number" inputmode="decimal" id="ch" value="${d.h}" min="4" max="105"></label></div>
@@ -62,7 +62,7 @@ export default function drillView(el, [id, fromSession], ctx) {
     <div class="card stack">
       <label class="field"><span>Objective: what will players be better at by the end?</span><textarea data-f="objective"></textarea></label>
       <div class="field" id="drillPrinciples"><span>Principles it serves for ${esc(t.name)}</span>
-        ${ps.length ? PHASE_KEYS.filter(k => ps.some(p => p.phase === k)).map(k => `<div class="tiny muted" style="margin-top:4px">${PHASES[k].lab}</div><div class="chips">${ps.filter(p => p.phase === k).map(p => `<button class="chip ${linked.has(p.id) ? 'on' : ''}" data-act="link" data-arg="${p.id}">${esc(p.title || 'Untitled')}</button>`).join('')}</div>`).join('') : '<div class="small" style="color:var(--lamp)">No principles yet. <a href="#/model">Write your game model</a> first.</div>'}
+        ${ps.length ? phaseKeys(T).filter(k => ps.some(p => p.phase === k)).map(k => `<div class="tiny muted" style="margin-top:4px">${PHASES[k].lab}</div><div class="chips">${ps.filter(p => p.phase === k).map(p => `<button class="chip ${linked.has(p.id) ? 'on' : ''}" data-act="link" data-arg="${p.id}">${esc(p.title || 'Untitled')}</button>`).join('')}</div>`).join('') : '<div class="small" style="color:var(--lamp)">No principles yet. <a href="#/model">Write your game model</a> first.</div>'}
         <div class="tiny muted">Links are per team. The same drill can serve different principles at another club.</div></div>
     </div>
     <div class="card stack">
@@ -78,7 +78,7 @@ export default function drillView(el, [id, fromSession], ctx) {
     </div>
     <div class="card stack"><div class="h3">What you’ll say</div>
       <label class="field"><span>Planned questions <span class="muted">(two or three, one per line)</span></span><textarea data-f="questions" placeholder="Where is the space when their 9 steps in?&#10;What tells you to play forward rather than sideways?"></textarea></label>
-      <label class="field"><span>I step in when…</span><input type="text" data-f="stepIn" placeholder="e.g. the 6 receives with their back to play twice in a row"></label>
+      <label class="field"><span>I step in when…</span><input type="text" data-f="stepIn" placeholder="${sportId(d.sport || t) === 'futsal' ? 'e.g. the pivot turns into pressure twice in a row instead of laying it off' : 'e.g. the 6 receives with their back to play twice in a row'}"></label>
     </div>
     <div class="card stack"><div class="h3">Four corners</div><p class="tiny muted" style="margin:0">Only fill the ones you’re developing on purpose, and say how.</p>
       ${Object.entries(CORNERS).map(([k, l]) => `<label class="field"><span>${l}</span><input type="text" data-f="corners.${k}"></label>`).join('')}</div>

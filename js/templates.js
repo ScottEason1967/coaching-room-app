@@ -1,3 +1,4 @@
+import * as FZ from './sports/futsal-library.js';
 // Practice ideas: drill and session templates drawn from top-level coaching, in our own words,
 // each credited to the coach whose session it is based on, with a link to the original.
 //
@@ -9,7 +10,7 @@
 // Sizes are in metres. Where a source did not give a size, `sizeNote` says so and the size is our
 // suggestion.
 
-export const THEMES = {
+const FB_THEMES = {
   build: { phase: 'ip', lab: 'Playing out from the back', words: /play(ing)? out|build|from the back|keeper|goalkeeper|centre-?backs?/i },
   progress: { phase: 'ip', lab: 'Breaking lines through midfield', words: /between the lines|break(ing)? lines|progress|midfield|third (man|player)|half-turn|the 6|the 8|pocket/i },
   switch: { phase: 'ip', lab: 'Keeping the ball and switching play', words: /keep (the )?ball|possession|switch|circulat|patient|rest defence/i },
@@ -26,7 +27,9 @@ export const THEMES = {
   spfor: { phase: 'sp', lab: 'Set pieces: attacking', words: /corner|free[- ]kick|throw|attacking set/i },
   spagainst: { phase: 'sp', lab: 'Set pieces: defending', words: /defend(ing)? (corners|set)|zonal|marking|against/i }
 };
-export const THEME_KEYS = Object.keys(THEMES);
+// The library in use follows the team's sport (useLibrary, called on every screen change).
+export let THEMES = FB_THEMES;
+export let THEME_KEYS = Object.keys(THEMES);
 export const themesFor = phase => THEME_KEYS.filter(k => THEMES[k].phase === phase);
 
 // The theme a principle is about: the one the coach chose, otherwise a best guess from its words.
@@ -58,7 +61,7 @@ const FTC = 'FIFA Training Centre';
 const src = (who, role, url, note) => ({ who, role, where: FTC, url, ...(note ? { note } : {}) });
 
 /* ---------- Drill templates ---------- */
-export const DRILL_TEMPLATES = [
+const FB_DRILLS = [
   // ===== Counter-pressing and pressing rondos =====
   {
     id: 't-milly', name: '5v2 pressing rondo (“Milly’s rondo”)', themes: ['counterpress', 'press'], pops: ['del', 'com'],
@@ -614,7 +617,7 @@ export const DRILL_TEMPLATES = [
 ];
 
 /* ---------- Session templates: a sequence of practices on one theme ---------- */
-export const SESSION_TEMPLATES = [
+const FB_SESSIONS = [
   { id: 's-play-out', name: 'Playing out centrally under pressure', themes: ['build'], parts: ['t-arrival', 't-cb-step', 't-spare', 't-gk-build'],
     why: 'Builds from one centre-back’s step-in to a full build-up against a press.', src: 'Claire Lynne Smith (Stoke City)' },
   { id: 's-thirds', name: 'Building from the back through the thirds', themes: ['build', 'progress'], parts: ['t-thirds', 't-wide-10v10', 't-11v9'],
@@ -647,8 +650,17 @@ export const SESSION_TEMPLATES = [
     why: 'Win the first contact, then rehearse your routines with the second phase built in.', src: 'France U-17s; Michael Johnson' }
 ];
 
-export const tplById = idv => DRILL_TEMPLATES.find(t => t.id === idv);
-export const sessionTplById = idv => SESSION_TEMPLATES.find(t => t.id === idv);
+export let DRILL_TEMPLATES = FB_DRILLS;
+export let SESSION_TEMPLATES = FB_SESSIONS;
+export let LIBRARY_SPORT = 'football';
+export function useLibrary(sport) {
+  const fz = sport === 'futsal'; LIBRARY_SPORT = fz ? 'futsal' : 'football';
+  THEMES = fz ? FZ.THEMES : FB_THEMES; THEME_KEYS = Object.keys(THEMES);
+  DRILL_TEMPLATES = fz ? FZ.DRILL_TEMPLATES : FB_DRILLS; SESSION_TEMPLATES = fz ? FZ.SESSION_TEMPLATES : FB_SESSIONS;
+}
+// Look-ups by id search both libraries, so a link to an idea still opens after switching team.
+export const tplById = idv => FB_DRILLS.find(t => t.id === idv) || FZ.DRILL_TEMPLATES.find(t => t.id === idv);
+export const sessionTplById = idv => FB_SESSIONS.find(t => t.id === idv) || FZ.SESSION_TEMPLATES.find(t => t.id === idv);
 // Templates that train a theme. The general opener is left out of single-theme lists.
 export const drillsForTheme = th => DRILL_TEMPLATES.filter(t => !t.general && (!th || t.themes.includes(th)));
 export const sessionsForTheme = th => SESSION_TEMPLATES.filter(t => !th || t.themes.includes(th));

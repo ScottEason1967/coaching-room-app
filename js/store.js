@@ -18,12 +18,19 @@ export const PHASES = {
   op: { lab: 'Out of possession', short: 'Out of possession', col: '#FF8A65' },
   ta: { lab: 'When we win it', short: 'Win it', col: '#3DDC97' },
   td: { lab: 'When we lose it', short: 'Lose it', col: '#FFD34D' },
-  sp: { lab: 'Set pieces', short: 'Set pieces', col: '#B48CFF' }
+  sp: { lab: 'Set pieces', short: 'Set pieces', col: '#B48CFF' },
+  pp: { lab: 'Power play (5 v 4)', short: 'Power play', col: '#2FB5C9' },
+  pk: { lab: 'Against a fly keeper (4 v 5)', short: 'V fly keeper', col: '#E0679A' }
 };
-export const PHASE_KEYS = Object.keys(PHASES);
+export const PHASE_KEYS = ['ip', 'op', 'ta', 'td', 'sp'];   // football (and the default)
+const ALL_PHASES = Object.keys(PHASES);
+// The moments a team's game model is split into: the sport pack can add its own (futsal: power play and fly keeper).
+export const phaseKeys = t => { const tm = typeof t === 'string' ? get(t) : t; const ks = tm ? pack(tm).phases : null; return ks || PHASE_KEYS; };
 export const DRILL_TYPES = ['Warm-up', 'Technical (unopposed)', 'Skill (opposed)', 'Small-sided game', 'Phase of play', 'Functional', 'Game (11v11)', 'Set piece'];
-export const OPPOSED = ['Skill (opposed)', 'Small-sided game', 'Phase of play', 'Functional', 'Game (11v11)'];
-export const GAMELIKE = ['Small-sided game', 'Phase of play', 'Functional', 'Game (11v11)'];
+export const DRILL_TYPES_FUTSAL = ['Warm-up', 'Technical (unopposed)', 'Skill (opposed)', 'Small-sided game', 'Phase of play', 'Functional', 'Game (5v5)', 'Set piece'];
+export const drillTypes = sport => sport === 'futsal' ? DRILL_TYPES_FUTSAL : DRILL_TYPES;
+export const OPPOSED = ['Skill (opposed)', 'Small-sided game', 'Phase of play', 'Functional', 'Game (11v11)', 'Game (5v5)'];
+export const GAMELIKE = ['Small-sided game', 'Phase of play', 'Functional', 'Game (11v11)', 'Game (5v5)'];
 export const INTERVENTIONS = { command: 'Command (tell them)', qa: 'Question and answer', obs: 'Observation and feedback', guided: 'Guided discovery', trial: 'Trial and error' };
 export const CORNERS = { tech: 'Technical / tactical', phys: 'Physical', psych: 'Psychological', soc: 'Social' };
 export const TAGS = {
@@ -34,6 +41,17 @@ export const TAGS = {
   aerial: { lab: 'In the air', opts: ['strong', 'average', 'weak'] },
   setpiece: { lab: 'Set-piece threat', opts: ['high', 'average', 'low'] }
 };
+// Futsal opponent tags: futsal shapes, presses, marking and the fly keeper (England Football; FIFA).
+export const TAGS_FUTSAL = {
+  formation: { lab: 'Shape', opts: ['3-1', '4-0', '2-2', '1-3', 'Other'] },
+  build: { lab: 'How they build', opts: ['play out from back', 'mixed', 'long/direct'] },
+  press: { lab: 'How they press', opts: ['full-pitch press', 'mid block', 'low block'] },
+  marking: { lab: 'How they mark', opts: ['player-to-player', 'zonal', 'mixed'] },
+  fly: { lab: 'Fly keeper', opts: ['use it a lot', 'sometimes', 'rarely'] },
+  transition: { lab: 'Their transitions', opts: ['dangerous on the counter', 'average', 'slow/blunt'] },
+  setpiece: { lab: 'Set-piece threat', opts: ['high', 'average', 'low'] }
+};
+export const tagsFor = t => (t && t.sport === 'futsal') ? TAGS_FUTSAL : TAGS;
 export const GOAL_STATUS = { on: 'Working on it', done: 'Achieved', park: 'Parked' };
 // The generic principles of play (The FA's "Game" theme on the UEFA C). Team principles are
 // tagged with the ones they express, so a drill or session can be read in course language too.
@@ -41,7 +59,7 @@ export const POP = {
   pen: { lab: 'Penetration', side: 'att' }, sup: { lab: 'Support', side: 'att' }, wid: { lab: 'Width', side: 'att' }, mob: { lab: 'Mobility', side: 'att' }, cre: { lab: 'Creativity', side: 'att' },
   del: { lab: 'Delay / pressure', side: 'def' }, cov: { lab: 'Cover', side: 'def' }, bal: { lab: 'Balance', side: 'def' }, com: { lab: 'Compactness', side: 'def' }, con: { lab: 'Control / discipline', side: 'def' }
 };
-export const popsFor = phase => Object.keys(POP).filter(k => phase === 'sp' || POP[k].side === ({ ip: 'att', ta: 'att', op: 'def', td: 'def' }[phase] || 'att'));
+export const popsFor = phase => Object.keys(POP).filter(k => phase === 'sp' || POP[k].side === ({ ip: 'att', ta: 'att', pp: 'att', op: 'def', td: 'def', pk: 'def' }[phase] || 'att'));
 export const DIRECTION = { dir: 'Directional (goals or targets to play towards)', non: 'Non-directional (keep-ball, no end to attack)' };
 export const DONE = [[2, 'Yes', 'good'], [1, 'Partly', 'part'], [0, 'No', 'no']];
 export const CPD_TYPES = ['Course', 'Workshop / webinar', 'Observation of another coach', 'Mentor conversation', 'Reading / video', 'Coaching (outside this team)', 'Other'];
@@ -306,7 +324,7 @@ export const team = () => get(db.meta.activeTeam) || teams()[0] || null;
 export function setTeam(id) { db.meta.activeTeam = id; persist(); emit('team'); }
 export const players = t => all('player', t).sort((a, b) => (+a.num || 999) - (+b.num || 999));
 export const playerMap = t => Object.fromEntries(players(t).map(p => [p.id, { num: p.num, name: p.name, short: p.short, pos: p.pos }]));
-export const principles = t => all('principle', t).sort((a, b) => PHASE_KEYS.indexOf(a.phase) - PHASE_KEYS.indexOf(b.phase) || (a.order || 0) - (b.order || 0));
+export const principles = t => all('principle', t).sort((a, b) => ALL_PHASES.indexOf(a.phase) - ALL_PHASES.indexOf(b.phase) || (a.order || 0) - (b.order || 0));
 export const boards = t => all('board', t).sort((a, b) => (b.upd || '').localeCompare(a.upd || ''));
 // Drafts are library copies being edited that have not been saved as Joe's own yet: kept out of every list.
 export const drillSketches = () => all('drill').filter(d => d.sketch && !d.draft).sort((a, b) => (b.upd || '').localeCompare(a.upd || ''));

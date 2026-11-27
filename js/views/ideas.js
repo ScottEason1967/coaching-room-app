@@ -2,7 +2,7 @@
 // Routes: #/ideas, #/ideas/p/<principle> (for one principle), #/ideas/s/<session> (adding to a session),
 // #/ideas/t/<theme>; #/idea/<template>[/s|p/<id>] for one idea.
 import * as S from '../store.js';
-import { PHASES, PHASE_KEYS } from '../store.js';
+import { PHASES, PHASE_KEYS, phaseKeys } from '../store.js';
 import { esc, icon, uid, actions, sheet, closeSheet, toast, today } from '../util.js';
 import { drillSvg } from '../pitch.js';
 import { THEMES, THEME_KEYS, themesFor, themeOf, DRILL_TEMPLATES, SESSION_TEMPLATES, drillsForTheme, sessionsForTheme, tplById, sessionTplById } from '../templates.js';
@@ -10,7 +10,7 @@ import { createSession } from './session.js';
 import { weekDate } from './block.js';
 import { reviewGate } from './review.js';
 
-const tplDrill = t => ({ w: t.w, h: t.h, preset: 'custom', items: t.items(), arrows: [] });
+const tplDrill = t => ({ w: t.w, h: t.h, preset: t.preset || 'custom', sport: t.sport, items: t.items(), arrows: t.arrows ? t.arrows() : [] });
 const credit = s => s ? `${esc(s.who)}${s.role ? ', ' + esc(s.role) : ''}` : '';
 const themeChips = ths => ths.length > 6 ? '<span class="pill grey">Any theme</span>' : ths.map(k => `<span class="pill grey">${esc(THEMES[k].lab)}</span>`).join('');
 
@@ -30,8 +30,8 @@ function drillFromTemplate(tpl, T, pids, { draft = false } = {}) {
     have.links = { ...(have.links || {}), [T]: [...cur] }; S.put(have); return { d: have, existed: true };
   }
   const d = S.create('drill', null, {
-    tplId: tpl.id, name: tpl.name, type: tpl.type, area: 'custom', preset: 'custom', w: tpl.w, h: tpl.h,
-    items: tpl.items(), arrows: [], objective: tpl.objective, org: tpl.org + (tpl.sizeNote ? ' ' + tpl.sizeNote : ''), how: tpl.how, points: tpl.points,
+    tplId: tpl.id, name: tpl.name, type: tpl.type, area: tpl.preset || 'custom', preset: tpl.preset || 'custom', w: tpl.w, h: tpl.h, ...(tpl.sport ? { sport: tpl.sport } : {}),
+    items: tpl.items(), arrows: tpl.arrows ? tpl.arrows() : [], objective: tpl.objective, org: tpl.org + (tpl.sizeNote ? ' ' + tpl.sizeNote : ''), how: tpl.how, points: tpl.points,
     prog: tpl.prog, reg: tpl.reg, transition: tpl.transition || '', questions: tpl.questions || '', stepIn: tpl.stepIn || '', success: tpl.success || '',
     direction: /rondo|Warm-up/i.test(tpl.name + tpl.type) && !/goal/i.test(tpl.how) ? 'non' : 'dir',
     corners: { ...(tpl.corners || {}) }, interventions: [], players: tpl.players, minutes: tpl.minutes,
@@ -47,7 +47,7 @@ function addBlocks(s, drills) {
 // Block templates: four weeks on one theme, built from the library. Each week takes three practices
 // from a ladder that runs from the least game-like (warm-up, skill) to the most (phase of play, game),
 // so week 1 sets the picture and week 4 plays it under match pressure.
-const RANK = { 'Warm-up': 0, 'Technical (unopposed)': 1, 'Skill (opposed)': 2, 'Functional': 3, 'Set piece': 3, 'Small-sided game': 4, 'Phase of play': 5, 'Game (11v11)': 6 };
+const RANK = { 'Warm-up': 0, 'Technical (unopposed)': 1, 'Skill (opposed)': 2, 'Functional': 3, 'Set piece': 3, 'Small-sided game': 4, 'Phase of play': 5, 'Game (11v11)': 6, 'Game (5v5)': 6 };
 export const BLOCK_WEEKS = ['The picture: shape and roles, numbers up', 'Opposed, numbers up: read the triggers', 'Equal numbers, directional, with transitions', 'Phase of play and game: the trigger live under match pressure'];
 const WEEK_SHORT = ['the picture', 'opposed, numbers up', 'equal numbers', 'under match pressure'];
 export function blockLadder(th) {
@@ -122,16 +122,16 @@ export default function ideasView(el, params, ctx) {
     ${sess ? `<div class="banner small">Pick a practice or a whole session and it goes into the session for ${esc(S.get(sess.id) ? new Date(sess.date + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '')}.</div>` : ''}
     ${only === 'blocks' ? `<details class="gl" id="blockFilter"><summary class="gr"><span class="lbl">Filter by principle or theme<small>${ths.length ? esc(heading) : 'Showing all 15'}</small></span><span class="chev">›</span></summary><div class="fold"><div class="card stack tight" id="ideaFilter">
       <div class="label">Train one of your principles</div>
-      ${ps.length ? PHASE_KEYS.filter(k => ps.some(p => p.phase === k && themeOf(p))).map(k => `<div class="tiny muted">${PHASES[k].lab}</div><div class="chips">${ps.filter(p => p.phase === k && themeOf(p)).map(pChip).join('')}</div>`).join('') : '<div class="small muted">No principles yet. <a href="#/model">Write your game model</a> and the ideas sort themselves by it.</div>'}
+      ${ps.length ? phaseKeys(T).filter(k => ps.some(p => p.phase === k && themeOf(p))).map(k => `<div class="tiny muted">${PHASES[k].lab}</div><div class="chips">${ps.filter(p => p.phase === k && themeOf(p)).map(pChip).join('')}</div>`).join('') : '<div class="small muted">No principles yet. <a href="#/model">Write your game model</a> and the ideas sort themselves by it.</div>'}
       ${ps.some(p => !themeOf(p)) ? `<div class="tiny muted" style="margin-top:4px">The app can’t tell what these train from their wording. Tap one to choose, and its ideas show here:</div><div class="chips">${ps.filter(p => !themeOf(p)).map(pChip).join('')}</div>` : ''}
       <div class="label" style="margin-top:6px">Or pick what to work on <span class="muted" style="font-weight:400">(pick as many as you like)</span></div>
-      ${PHASE_KEYS.map(k => `<div class="tiny muted">${PHASES[k].lab}</div><div class="chips">${themesFor(k).map(t => `<button class="chip ${has(t) ? 'on' : ''}" data-act="theme" data-arg="${t}" aria-pressed="${has(t)}">${esc(THEMES[t].lab)}</button>`).join('')}</div>`).join('')}
+      ${phaseKeys(T).filter(k => themesFor(k).length).map(k => `<div class="tiny muted">${PHASES[k].lab}</div><div class="chips">${themesFor(k).map(t => `<button class="chip ${has(t) ? 'on' : ''}" data-act="theme" data-arg="${t}" aria-pressed="${has(t)}">${esc(THEMES[t].lab)}</button>`).join('')}</div>`).join('')}
     </div></div></details>` : `<div class="card stack tight" id="ideaFilter">
       <div class="label">Train one of your principles</div>
-      ${ps.length ? PHASE_KEYS.filter(k => ps.some(p => p.phase === k && themeOf(p))).map(k => `<div class="tiny muted">${PHASES[k].lab}</div><div class="chips">${ps.filter(p => p.phase === k && themeOf(p)).map(pChip).join('')}</div>`).join('') : '<div class="small muted">No principles yet. <a href="#/model">Write your game model</a> and the ideas sort themselves by it.</div>'}
+      ${ps.length ? phaseKeys(T).filter(k => ps.some(p => p.phase === k && themeOf(p))).map(k => `<div class="tiny muted">${PHASES[k].lab}</div><div class="chips">${ps.filter(p => p.phase === k && themeOf(p)).map(pChip).join('')}</div>`).join('') : '<div class="small muted">No principles yet. <a href="#/model">Write your game model</a> and the ideas sort themselves by it.</div>'}
       ${ps.some(p => !themeOf(p)) ? `<div class="tiny muted" style="margin-top:4px">The app can’t tell what these train from their wording. Tap one to choose, and its ideas show here:</div><div class="chips">${ps.filter(p => !themeOf(p)).map(pChip).join('')}</div>` : ''}
       <div class="label" style="margin-top:6px">Or pick what to work on <span class="muted" style="font-weight:400">(pick as many as you like)</span></div>
-      ${PHASE_KEYS.map(k => `<div class="tiny muted">${PHASES[k].lab}</div><div class="chips">${themesFor(k).map(t => `<button class="chip ${has(t) ? 'on' : ''}" data-act="theme" data-arg="${t}" aria-pressed="${has(t)}">${esc(THEMES[t].lab)}</button>`).join('')}</div>`).join('')}
+      ${phaseKeys(T).filter(k => themesFor(k).length).map(k => `<div class="tiny muted">${PHASES[k].lab}</div><div class="chips">${themesFor(k).map(t => `<button class="chip ${has(t) ? 'on' : ''}" data-act="theme" data-arg="${t}" aria-pressed="${has(t)}">${esc(THEMES[t].lab)}</button>`).join('')}</div>`).join('')}
     </div>`}
     <div class="row between"><div class="h2" style="margin:0" id="ideaHeading">${esc(heading)}</div>${ths.length ? '<button class="btn sm" data-act="theme" data-arg="">Clear the filter</button>' : ''}</div>
     ${only === 'blocks' ? `<div class="stack" id="ideaBlocks">${(ths.length ? ths : THEME_KEYS).map(k => { const wk = blockLadder(k); const who = [...new Set(wk.flat().map(t => t.src.who))].slice(0, 3);
@@ -216,7 +216,7 @@ export function ideaView(el, [tid, kind, cid], ctx) {
     </div><div class="stack">
       <div class="card stack tight">
         <div class="small">${esc(t.objective)}</div>
-        <div class="tiny muted">${t.w} x ${t.h} m · ${t.players} players · ${t.minutes} min${t.sizeNote ? ' · ' + esc(t.sizeNote) : ''}</div>
+        <div class="tiny muted">${[`${t.w} x ${t.h} m`, t.players ? `${t.players} players` : '', t.minutes ? `${t.minutes} min` : '', t.sizeNote ? esc(t.sizeNote) : ''].filter(Boolean).join(' · ')}</div>
         <div class="chips">${themeChips(t.themes)}</div>
       </div>
       <div class="card stack">

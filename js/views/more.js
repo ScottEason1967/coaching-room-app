@@ -5,6 +5,9 @@ import { CPD_TYPES, PHASES } from '../store.js';
 import { esc, icon, uid, today, fmtD, fmtDY, fmtAgo, bindFields, actions, debounce, confirmSheet, toast, sheet, closeSheet, shareFile, pickImage, avatar, logoImg, teamBadge, badgeSrc, TEAM_COLOURS, teamHeaderBg } from '../util.js';
 import { SPORT_LIST, pack, sportId } from '../sports/index.js';
 import { sessionStats } from '../challenges.js';
+import { PATHWAY as FZ_PATH } from '../sports/futsal-library.js';
+// The pathway belongs to the coach: the one they chose, otherwise the sport of their first team.
+export const pathSport = () => { const c = S.coach(); return c.pathway === 'futsal' || c.pathway === 'football' ? c.pathway : sportId(S.teams()[0]); };
 
 export default function more(el, params, ctx) {
   const c = S.coach(); ctx.setTop({ back: '#/home', title: 'Profile and settings' });
@@ -25,7 +28,7 @@ export default function more(el, params, ctx) {
       <div class="row"><button class="btn sm" data-act="addLink" id="addLink">${icon('plus')}Add a link</button></div>
     </div>
     <div class="list">
-      ${[['#/pathway', 'ladder', 'Pathway: UEFA C to Pro', 'Where you are, the competences, and the evidence you’re building'],
+      ${[['#/pathway', 'ladder', pathSport() === 'futsal' ? 'Pathway: futsal coaching' : 'Pathway: UEFA C to Pro', 'Where you are, the competences, and the evidence you’re building'],
         ['#/logbook', 'book', 'Coaching logbook', 'CPD and coaching hours'],
         ['#/teams', 'team', 'Teams', S.teams().map(t => t.name).join(', ') || 'Add your first team'],
         ['#/cloud', 'cloud', 'Cloud sync and backup', { off: 'This device only', signedout: 'Not signed in', ok: 'Synced ' + fmtAgo(st.last), syncing: 'Syncing…', error: 'Sync problem', offline: 'Offline' }[st.state] || '']]
@@ -51,12 +54,13 @@ export default function more(el, params, ctx) {
 }
 
 /* ---------- Pathway ---------- */
-const COMP = [
+const COMP_FB = [
   ['Coach', 'Philosophy and values: a clear football vision and the coach’s role in it'], ['Coach', 'Coaching to the players’ age, experience and stage, with performance in focus'], ['Coach', 'Using different leadership and teaching styles'], ['Coach', 'Working with support staff and others around the team'],
   ['Player & team', 'Knowing each player’s needs; setting and reviewing individual goals with them'], ['Player & team', 'Building team dynamics: roles, standards, team goals, handling conflict'], ['Player & team', 'Managing physical load and recovery across the week'], ['Player & team', 'Supporting players with pressure, mindset and resilience'],
   ['Training', 'Building decision-making and problem-solving into sessions'], ['Training', 'Planning the week, month and season'], ['Training', 'Game-oriented sessions built around the next opponent'], ['Training', 'Plan, deliver, review: reflecting to improve the team'], ['Training', 'Player welfare, injury prevention and return to play'],
   ['Match', 'Reading and analysing matches and opponents'], ['Match', 'Using different formations and styles; positions and tasks within them'], ['Match', 'Preparing the team: selection, game plan, team talk'], ['Match', 'Coaching during the game and helping players solve problems themselves'], ['Match', 'Evaluating matches to improve training']
 ];
+const WHERE_FZ = { 'Coach': 'Identity, game model, me as a coach', 'Player & team': 'Squad goals, focus players, observations', 'Training': 'Programme blocks, drills, sessions, reviews', 'Match': 'Opponent file, match plan, reviews' };
 const WHERE = { 'Coach': 'Identity, game model, me as a coach', 'Player & team': 'Squad goals, focus players, observations', 'Training': 'Programme blocks, drills, sessions, reviews', 'Match': 'Opponent file, plan B, in-game decisions, reviews' };
 
 function evidence() {
@@ -79,40 +83,49 @@ function evidence() {
 
 export function pathwayView(el, params, ctx) {
   const c = S.coach(); c.ratings ||= {}; c.ratingLog ||= [];
-  ctx.setTop({ back: '#/more', title: 'Pathway', sub: 'UEFA C to Pro' });
+  const FZ = pathSport() === 'futsal';
+  if (FZ) { c.ratingsFutsal ||= {}; c.ratingLogFutsal ||= []; }
+  const COMP = FZ ? FZ_PATH.comp : COMP_FB; const RK = FZ ? 'ratingsFutsal' : 'ratings', LK = FZ ? 'ratingLogFutsal' : 'ratingLog';
+  ctx.setTop({ back: '#/more', title: 'Pathway', sub: FZ ? FZ_PATH.sub : 'UEFA C to Pro' });
   const areas = [...new Set(COMP.map(x => x[0]))];
   const save = debounce(() => S.put(c), 400);
   const selfs = S.all('review').filter(r => (r.self || '').trim()).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 8);
   const rung = (name, now, hrs, txt) => `<div class="card stack tight" style="${now ? 'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)' : ''}"><div class="row between"><div class="h2">${name}</div>${now ? '<span class="pill">Enrolled</span>' : ''}</div><div class="tiny muted">${hrs}</div><div class="small" style="color:var(--text2)">${txt}</div></div>`;
   el.innerHTML = `<div class="stack">
     <div class="row" style="gap:8px" id="pathLinks">${S.coachLinks().map(l => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">${icon('link')}${esc(l.label || l.url)}</a>`).join('')}<a class="btn sm" href="#/more" style="min-height:36px">Change links</a></div>
-    <p class="lead">Four UEFA licences, from the C to the Pro. This page keeps the destination in view and builds the evidence as you go, from what you already do in the app.</p>
+    <div class="field"><span>Which pathway</span><div class="seg" id="pathSport" style="max-width:320px"><button class="${FZ ? '' : 'on'}" data-act="pathSp" data-arg="football">Football</button><button class="${FZ ? 'on' : ''}" data-act="pathSp" data-arg="futsal">Futsal</button></div></div>
+    ${FZ ? `<p class="lead">${esc(FZ_PATH.lead)}</p>
+    <div class="row" style="gap:8px">${FZ_PATH.links.map(([l, u]) => `<a class="btn sm" href="${u}" target="_blank" rel="noopener">${icon('link')}${esc(l)}</a>`).join('')}</div>
+    <div class="grid2" id="futsalRungs" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${FZ_PATH.rungs.map(([n, h, t], i) => rung(esc(n), false, esc(h), esc(t))).join('')}</div>` : `<p class="lead">Four UEFA licences, from the C to the Pro. This page keeps the destination in view and builds the evidence as you go, from what you already do in the app.</p>
     <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
       ${rung('UEFA C', true, 'At least 60 hours of course', 'Plan, deliver and review sessions that give players a positive experience. The FA assesses six competencies in four themes (below). You need to be coaching a team.')}
       ${rung('UEFA B', false, 'At least 120 hours · in England, 12 months after the C', 'The FA’s modules: developing a game model, coaching approach, individual tactics. The UEFA syllabus includes a player profiling system and a personal coaching logbook.')}
       ${rung('UEFA A', false, 'At least 180 hours', 'Strategy and tactics, systems of play, position-specific coaching. Match plans built from your playing philosophy and the opponent.')}
       ${rung('UEFA Pro', false, 'At least 360 hours', 'The head coach at professional level: leadership, staff, seasonal tactical and physical plans.')}
-    </div>
-    <div class="card small">On 11 September 2026 UEFA asked national associations to open more UEFA Pro places for female coaches and for coaches working in women’s football (four extra places per course, or extra courses with half the places reserved). UEFA doesn’t define who counts as a women’s-football coach; The FA decides who gets those places, and the context is the professional women’s game. Coaching Thornaby Women is a start, not a ticket. Check the entry criteria with The FA when the time comes.</div>
+    </div>`}
+    ${FZ ? '' : `<div class="card small">On 11 September 2026 UEFA asked national associations to open more UEFA Pro places for female coaches and for coaches working in women’s football (four extra places per course, or extra courses with half the places reserved). UEFA doesn’t define who counts as a women’s-football coach; The FA decides who gets those places, and the context is the professional women’s game. Coaching Thornaby Women is a start, not a ticket. Check the entry criteria with The FA when the time comes.</div>`}
     <div class="h2" style="margin-top:6px">Me as a coach</div>
-    <p class="small muted" style="margin:0">The C course’s “Self” theme and the Pro profile both start here: a standing view of your strengths and what you’re working on, distilled from your reviews. Rewrite it every few weeks; don’t let it become a diary.</p>
+    <p class="small muted" style="margin:0">${FZ ? 'Start here: a standing view of your strengths and what you’re working on, distilled from your reviews. Rewrite it every few weeks; don’t let it become a diary.' : `The C course’s “Self” theme and the Pro profile both start here: a standing view of your strengths and what you’re working on, distilled from your reviews. Rewrite it every few weeks; don’t let it become a diary.`}</p>
     <div class="card stack">
       <div class="grid2"><label class="field"><span>Strengths: what you do well, with evidence</span><textarea data-f="strengths" placeholder="e.g. Questions that open the decision up (players answered without me telling them, three reviews running)"></textarea></label>
       <label class="field"><span>Areas for development</span><textarea data-f="develop" placeholder="e.g. I stop practices for everything. Talk ran to 35% in two of the last four sessions."></textarea></label></div>
       <label class="field"><span>What I’m working on now, and how I’ll know</span><input type="text" data-f="workingOn" placeholder="e.g. Max three stoppages per practice; count them in every review until Christmas"></label>
       ${selfs.length ? `<details><summary class="tiny muted" style="cursor:pointer">Your last ${selfs.length} reflections</summary><div class="stack tight" style="margin-top:6px">${selfs.map(r => `<div class="small" style="padding:4px 0;border-top:1px solid var(--line)"><span class="muted">${fmtD(r.date)} · ${r.type}:</span> ${esc(r.self)}</div>`).join('')}</div></details>` : '<div class="tiny muted">Your “me as a coach” lines from reviews will collect here.</div>'}
     </div>
-    <div class="h2" style="margin-top:6px">UEFA C evidence so far</div>
-    <p class="small muted" style="margin:0">Counted automatically from your plans and reviews across all teams. Paraphrased from The FA’s UEFA C competencies.</p>
+    <div class="h2" style="margin-top:6px">${FZ ? 'Evidence so far' : 'UEFA C evidence so far'}</div>
+    <p class="small muted" style="margin:0">Counted automatically from your plans and reviews across all teams.${FZ ? '' : ' Paraphrased from The FA’s UEFA C competencies.'}</p>
     <div class="grid3">${evidence().map(([th, comp, ls]) => `<div class="card stack tight"><div class="eyebrow">${th}</div><div class="h3">${comp}</div><ul class="small" style="margin:0;padding-left:18px;color:var(--text2)">${ls.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>`).join('')}</div>
-    <div class="h2" style="margin-top:6px">Pro competences: where are you now?</div>
-    <p class="small muted" style="margin:0">Rate 1 (not started) to 4 (strong). Paraphrased from the UEFA Pro syllabus (2020 Coaching Convention). Re-rate every few months; the history shows progress for course applications.</p>
-    ${areas.map(a => `<div class="card stack tight"><div class="row between"><div class="h3">${a}</div><span class="tiny muted">Trained in: ${WHERE[a]}</span></div>
-      ${COMP.map((x, i) => [x, i]).filter(([x]) => x[0] === a).map(([x, i]) => `<div class="row between" style="padding:8px 0;border-top:1px solid var(--line)"><span class="small" style="flex:1;min-width:200px">${esc(x[1])}</span><div class="seg" style="width:200px">${[1, 2, 3, 4].map(v => `<button class="${c.ratings[i] === v ? 'on' : ''}" data-act="rate" data-arg="${i}:${v}">${v}</button>`).join('')}</div></div>`).join('')}</div>`).join('')}
-    <div class="card stack tight"><div class="h3">Rating history</div>${c.ratingLog.length ? c.ratingLog.slice(-15).reverse().map(l => `<div class="small" style="padding:4px 0;border-top:1px solid var(--line)">${fmtD(l.date)} · ${esc(COMP[l.i][1])}: ${l.from || '–'} → ${l.to}</div>`).join('') : '<div class="small muted">Nothing rated yet.</div>'}</div>
-    <p class="tiny muted">Sources: UEFA coaching licences overview; UEFA Coaching Convention syllabus of minimum content (Pro competences paraphrased from the 2020 edition; UEFA issued 2025 editions, so check the current one); The FA course pages for UEFA C, B, A and Pro. Course details change, so check with The FA.</p></div>`;
+    <div class="h2" style="margin-top:6px">${FZ ? 'Futsal coaching competences' : 'Pro competences'}: where are you now?</div>
+    <p class="small muted" style="margin:0">${FZ ? esc(FZ_PATH.compSub) : 'Rate 1 (not started) to 4 (strong). Paraphrased from the UEFA Pro syllabus (2020 Coaching Convention).'} Re-rate every few months; the history shows progress for course applications.</p>
+    ${areas.map(a => `<div class="card stack tight"><div class="row between"><div class="h3">${a}</div><span class="tiny muted">Trained in: ${WHERE[a] || WHERE_FZ[a] || ''}</span></div>
+      ${COMP.map((x, i) => [x, i]).filter(([x]) => x[0] === a).map(([x, i]) => `<div class="row between" style="padding:8px 0;border-top:1px solid var(--line)"><span class="small" style="flex:1;min-width:200px">${esc(x[1])}</span><div class="seg" style="width:200px">${[1, 2, 3, 4].map(v => `<button class="${c[RK][i] === v ? 'on' : ''}" data-act="rate" data-arg="${i}:${v}">${v}</button>`).join('')}</div></div>`).join('')}</div>`).join('')}
+    <div class="card stack tight"><div class="h3">Rating history</div>${c[LK].length ? c[LK].slice(-15).reverse().map(l => `<div class="small" style="padding:4px 0;border-top:1px solid var(--line)">${fmtD(l.date)} · ${esc(COMP[l.i][1])}: ${l.from || '–'} → ${l.to}</div>`).join('') : '<div class="small muted">Nothing rated yet.</div>'}</div>
+    <p class="tiny muted">${FZ ? esc(FZ_PATH.sources) : `Sources: UEFA coaching licences overview; UEFA Coaching Convention syllabus of minimum content (Pro competences paraphrased from the 2020 edition; UEFA issued 2025 editions, so check the current one); The FA course pages for UEFA C, B, A and Pro. Course details change, so check with The FA.`}</p></div>`;
   bindFields(el, c, () => save());
-  actions(el, { rate: a => { const [i, v] = a.split(':').map(Number); if (c.ratings[i] !== v) { c.ratingLog.push({ date: today(), i, from: c.ratings[i] || 0, to: v }); c.ratings[i] = v; S.put(c); } ctx.refresh(); } });
+  actions(el, {
+    rate: a => { const [i, v] = a.split(':').map(Number); if (c[RK][i] !== v) { c[LK].push({ date: today(), i, from: c[RK][i] || 0, to: v }); c[RK][i] = v; S.put(c); } ctx.refresh(); },
+    pathSp: sp => { if (pathSport() !== sp) { c.pathway = sp; S.put(c); } ctx.refresh(); }
+  });
   return () => save.flush();
 }
 

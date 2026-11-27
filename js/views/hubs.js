@@ -2,7 +2,7 @@
 // Training holds the hierarchy Programme > Sessions > Drills. Each area has its own colour.
 import * as S from '../store.js';
 import { esc, icon, today, fmtD, fmtAgo, addDays, actions, confirmSheet, teamBadge } from '../util.js';
-import { PHASES, PHASE_KEYS } from '../store.js';
+import { PHASES, PHASE_KEYS, phaseKeys } from '../store.js';
 import { sessionStats, drillChallenges, openCount, reviewComplete } from '../challenges.js';
 import { newSession } from './session.js';
 import { newMatch } from './match.js';
@@ -54,7 +54,7 @@ export function teamHome(el, params, ctx) {
   const wdl = played.reduce((a, m) => { const u = +m.result.us, th = +m.result.them; a[u > th ? 0 : u === th ? 1 : 2]++; return a; }, [0, 0, 0]);
   const stat = (n, l) => `<div class="tstat"><span class="n">${n}</span><span class="l">${l}</span></div>`;
 
-  const byPhase = PHASE_KEYS.map(k => [k, ps.filter(p => p.phase === k)]).filter(([, l]) => l.length);
+  const byPhase = phaseKeys(T).map(k => [k, ps.filter(p => p.phase === k)]).filter(([, l]) => l.length);
   const model = ps.length
     ? `<div class="tbar" aria-label="${agreed} of ${ps.length} agreed"><span style="width:${Math.round(agreed / ps.length * 100)}%"></span></div>
        <div class="tlist">${byPhase.map(([k, l]) => l.slice(0, 3).map(p => `<div class="trow"><span class="dot" style="background:${PHASES[k].col}"></span><span class="grow ell">${esc(p.title || 'Untitled')}</span><span class="tiny ${p.status === 'agreed' ? 'ok' : 'muted'}">${p.status === 'agreed' ? 'Agreed' : 'Draft'}</span></div>`).join('')).join('')}</div>

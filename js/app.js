@@ -20,6 +20,9 @@ import staffView, { joinView, reasonText, ROLE, ROLE_SAYS, readInvites, acceptAl
 import ideasView, { ideaView } from './views/ideas.js';
 import { resetDock, focusField } from './challenges.js';
 import { helpFor, openHelp } from './help.js';
+import { useLibrary } from './templates.js';
+import { useMatchLibrary } from './matchTemplates.js';
+import { sportId } from './sports/index.js';
 
 // sec: which area a screen belongs to. It sets the colour (Training blue, Match green, Analysis orange)
 // and which item in the main bar is lit.
@@ -76,6 +79,8 @@ function route(keepScroll) {
   const r = parse(); const R = ROUTES[r.name];
   const same = r.name === current.name && r.params.join('/') === current.params.join('/');
   current = r; top = { detail: !!R.detail };
+  // Practice ideas, match-day templates and fields follow the team's sport.
+  { const sp = sportId(S.team()); useLibrary(sp); useMatchLibrary(sp); }
   if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; }
   if (!same) resetDock(); else { const d = document.getElementById('chalDock'); if (d) { d.hidden = true; } }
   // Fresh container every time, so no click handlers survive from the last screen.

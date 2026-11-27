@@ -85,6 +85,53 @@ const UNIT = { GK: 'gk', FIX: 'fix', ALA: 'ala', PIV: 'piv', UNI: 'uni' };
 const UNITS = [['gk', 'GK'], ['fix', 'Fixo'], ['ala', 'Ala'], ['piv', 'Pivot'], ['uni', 'Universal']];
 const SIMILAR = { GK: ['GK'], FIX: ['FIX', 'UNI'], ALA: ['ALA', 'UNI'], PIV: ['PIV', 'UNI'], UNI: ['UNI', 'ALA', 'FIX', 'PIV'] };
 
+// Starter principles for a new futsal game model: drafts for the coach to rewrite, each from a published source.
+const SRC = {
+  uefa: { name: 'UEFA Futsal Coaching Manual (López, Lozano, Menichelli)', url: 'https://uefa.com/MultimediaFiles/Download/uefaorg/CoachingCoachedu/02/50/17/53/2501753_DOWNLOAD.pdf' },
+  gkman: { name: 'FIFA Futsal Goalkeeping Coaching Manual (2024)', url: 'https://www.fifatrainingcentre.com/media/native/community-area-document/resources/futsal/FIFA_GFD_Futsal_Goalkeeper_Manual_EN.pdf' },
+  prin: { name: 'England Football Learning: What are the principles of futsal?', url: 'https://community.thefa.com/coaching/futsal/b/game-guide/posts/what-are-the-principles-of-futsal' },
+  counter: { name: 'England Football Learning: Counter-attacking in futsal', url: 'https://community.thefa.com/coaching/futsal/b/game-guide/posts/counter-attacking-in-futsal' },
+  sp: { name: 'England Football Learning: Set pieces in futsal', url: 'https://community.thefa.com/coaching/futsal/b/game-guide/posts/set-pieces-in-futsal' },
+  fly: { name: 'England Football Learning: Fly goalkeeping in futsal', url: 'https://community.thefa.com/coaching/futsal/b/game-guide/posts/fly-goalkeeping-in-futsal' },
+  mid: { name: 'FIFA Training Centre: Defending in a mid-block (José Venancio López)', url: 'https://fifatrainingcentre.com/en/practice/futsal/block-3/defending-in-a-mid-block.php' },
+  pp: { name: 'FIFA Training Centre: Power play (Jorge Braz)', url: 'https://fifatrainingcentre.com/en/practice/futsal/block-2/power-play.php' },
+  tsg21: { name: 'FIFA Technical Study Group: attacking phase, FIFA Futsal World Cup 2021', url: 'https://www.fifatrainingcentre.com/en/game/tournaments/fifa-futsal-world-cup/attacking-phase.php' },
+  euro26: { name: 'UEFA: The Technician, March 2026 (Futsal EURO 2026)', url: 'https://editorial.uefa.com/resources/02a4-204ab0f96567-7ac0a406fd94-1000/uefa_the-technician_march-2026.pdf' },
+  first: { name: 'FIFA Training Centre: Transition and pressing from 4v2 to 4v6 (Gary Phillips)', url: 'https://www.fifatrainingcentre.com/en/practice/futsal/fitness/transition-and-pressing-from-4v2-to-4v6.php' },
+  higuita: { name: 'FIFA Training Centre: Higuita, the fly goalkeeper', url: 'https://www.fifatrainingcentre.com/en/game/individual-qualities/futsal-stars/higuita-the-fly-goalkeeper.php' }
+};
+const STARTERS = [
+  { phase: 'ip', title: 'Forward when it’s on, keep it when it isn’t', why: 'Look to move the ball forward with a pass or a run. If there is no forward option, keep the ball until one opens.', pops: ['pen'], src: SRC.prin },
+  { phase: 'ip', title: 'Stretch them', why: 'Use the width, length and depth of the pitch so their defence has more to cover and gaps open.', pops: ['wid'], src: SRC.prin },
+  { phase: 'ip', title: 'Move to be found', why: 'Lose your marker, leave or fill a space, and stand between opponents so the player on the ball always has an option.', pops: ['mob', 'sup'], src: SRC.prin },
+  { phase: 'ip', title: 'Play to the pivot', why: 'FIFA’s study of the 2021 World Cup: for the pivot to be fully effective, the whole team needs a play-to-pivot strategy, not just a good pivot.', pops: ['pen', 'sup'], src: SRC.tsg21 },
+  { phase: 'ip', title: 'Finish first time', why: 'Of the goals at Futsal EURO 2026, leaving out penalties, direct free kicks and own goals, 100 were scored with one touch and 21 with two. UEFA’s observer called one-touch finishing a necessity.', pops: ['pen', 'cre'], src: SRC.euro26 },
+  { phase: 'op', title: 'Delay, then press', why: 'First stop them playing forward and slow the attack down, then put pressure on the player on the ball.', pops: ['del'], src: SRC.prin },
+  { phase: 'op', title: 'Cover the presser, stay compact', why: 'The next player backs up the presser in case they are beaten. Everyone else stays close together and closes the gaps.', pops: ['cov', 'com'], src: SRC.prin },
+  { phase: 'op', title: 'Press when it goes wide', why: 'In a mid-block (FIFA calls it the most common defensive system in futsal), press the ball carrier in wide areas, read where the play is going, and press the receiver as the pass is played.', trigger: 'The ball is played into a wide area', pops: ['del'], src: SRC.mid },
+  { phase: 'op', title: 'Player-to-player, with cover', why: 'UEFA’s observer called intense player-to-player marking the defining feature of Futsal EURO 2026. When an attack threatens, the nearest team-mate covers, the far-side winger moves inside, and the team rebalances quickly.', pops: ['del', 'cov', 'bal'], src: SRC.euro26 },
+  { phase: 'ta', title: 'Make the first pass safe', why: 'After winning the ball, make the first pass secure so the attack can start, and open passing lanes so the player on the ball has options.', pops: ['sup'], src: SRC.first },
+  { phase: 'ta', title: 'Counter fast: 2v1 and 3v2', why: 'Most futsal counter-attacks are 2v1 or 3v2 before their recovery runners get back. Attack the overload quickly; the back post is often where the goal comes.', pops: ['pen'], src: SRC.counter },
+  { phase: 'td', title: 'Keeper out, mark the rest', why: 'When we lose it and they break, the keeper is ready to come to the edge of the area to block, and the others pick up the remaining attackers.', pops: ['del', 'cov'], src: SRC.counter },
+  { phase: 'sp', title: 'Get set, then give the taker options', why: 'The four-second count only starts when the taker is ready (the keeper holding the ball, or an outfield player with it on the line), so use the stoppage to get into position. A routine gives the taker about three options to choose from, plus a fallback if the shot is blocked.', pops: ['cre', 'mob'], src: SRC.sp },
+  { phase: 'sp', title: 'Defend restarts zonally', why: 'Block the passing lanes into the danger area, hold position until the ball is kicked, track runners who could get a shot, and block shots with big body shapes.', pops: ['com', 'con'], src: SRC.sp },
+  { phase: 'sp', title: 'Kick-ins: the aim depends on the third', why: 'Close to their goal, go for a shot: a flat or high pass into the area, a lob only outside it. In the middle third, keep the ball and keep play flowing. In our own third, 25 to 30 metres out, use it to bypass their press or create a chance.', pops: ['cre', 'pen'], src: SRC.uefa },
+  { phase: 'sp', title: 'Wall and keeper work together', why: 'The keeper organises the wall: the wall covers one part of the goal and the keeper the other. About three players in the wall for a central free kick near goal, two from a wide angle, one for a long-range or indirect kick, five metres from the ball.', pops: ['com', 'con'], src: SRC.gkman },
+  { phase: 'pp', title: 'Make the extra player count', why: 'Use the 5 v 4 to make 2v1s and overloads in central areas. Move the ball quickly so they cannot trap us against the touchline, be patient, change the tempo, and pick the moment to shoot.', pops: ['pen', 'wid', 'sup'], src: SRC.pp },
+  { phase: 'pp', title: 'House or dice', why: 'Two shapes for the power play, and teams switch between them.', subs: [{ text: 'House: three players stay back, no keeper in goal', detail: 'More security and easier to keep the ball\nGoals often come from long range or at the back post after a diagonal or a switch' }, { text: 'Dice: one player in the middle makes 3v2s', detail: 'Draws defenders in and opens the wide space\nGoals from long range, the back post and cut-backs to the middle player' }], pops: ['wid', 'mob'], src: SRC.fly },
+  { phase: 'pp', title: 'Lose it: swarm', why: 'If we lose the ball with our goal empty, swarm the opposition so they cannot get a shot at it.', pops: ['del'], src: SRC.fly },
+  { phase: 'pk', title: 'Drop and engage 10 to 12 metres out', why: 'Against a fly keeper, drop back and engage about 10 to 12 metres from our goal, so they have little space and all four of us are in front of goal.', pops: ['com'], src: SRC.fly },
+  { phase: 'pk', title: 'Squeeze the fly keeper', why: 'Close down the fly keeper’s stronger foot, press them when they are running with the ball (they scan less and make more mistakes), and press high on one side to make a strong side, as Argentina did against Kazakhstan.', pops: ['del', 'com'], src: SRC.higuita },
+  { phase: 'pk', title: 'Close the middle, then counter calmly', why: 'Defend zonally, shift together and shut the central lanes. Watch the stronger foot of their back players and press in their half when the chance comes. When we win it, don’t rush the shot at the empty goal.', pops: ['com', 'bal'], src: SRC.uefa },
+  { phase: 'pk', title: 'Diamond against the house, box against the dice', why: 'Pick the shape to match theirs.', subs: [{ text: 'Diamond against the house', detail: 'Compact so the ball cannot go through us, with pressure on the ball\nWhen the ball goes wide it shifts towards a square so we can rotate\nThe top player stops a switch from one side to the other in one pass' }, { text: 'Box against the dice', detail: 'Stops the ball reaching their middle player' }], pops: ['com', 'bal'], src: SRC.fly }
+];
+const STYLE = {
+  build: [['play out from back', 'play out short from the keeper'], ['mixed', 'mixed'], ['direct', 'direct to the pivot']],
+  press: [['high press', 'full-pitch press'], ['mid block', 'mid-block'], ['low block', 'low block (our own half)'], ['depends on opponent', 'depends on opponent']],
+  restdef: 'e.g. the fixo stays behind the ball'
+};
+const EXAMPLES = { title: 'e.g. Play out short from the keeper', trigger: 'e.g. Our keeper has it and their pivot presses our fixo', ifNot: 'e.g. Keeper finds the pivot and we push up behind', sub: 'e.g. Alas stay wide to stretch their press' };
+
 export default {
   id: 'futsal', name: 'Futsal', players: 5, keeper: 'GK',
   surface: { W, L, sc: 1.1, draw: pitchFull, half: { draw: halfPitch, W, L: L / 2 }, ball: [10, 36.6], bench: [10, 24] },
@@ -94,6 +141,7 @@ export default {
   // Kit for the drill designer: no football goal, hurdles or ladders; a 3 m goal instead.
   kit: ['disc', 'cone', 'mannequin', 'pole', 'minigoal', 'fgoal', 'ball', 'att', 'def', 'neu', 'gk', 'coach', 'zone', 'text'],
   // Colours that read on a light timber floor (white arrows and yellow runs vanish on it).
+  phases: ['ip', 'op', 'ta', 'td', 'sp', 'pp', 'pk'], starterPrinciples: STARTERS, style: STYLE, examples: EXAMPLES, roleNames: true,
   theme: { bg: '#C99B63', line: LC, courtA: COURT_A, courtB: COURT_B, opp: '#2B2F38', arrows: { pass: '#1B1F27', run: '#0B3FB5', dribble: '#7A3FD1', press: '#B0178F' } },
   testIt: false          // Test it is calibrated for football; futsal follows in a later phase
 };
