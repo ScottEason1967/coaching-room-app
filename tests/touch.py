@@ -31,6 +31,7 @@ async def main():
         r=await rec(pg,'bd-shape'); cf=[i for i in r['frames'][0]['items'] if i['id']=='u10'][0]
         print('V drag: token now at',[round(v) for v in after],'finger at',target,'saved',cf['x'],cf['y'])
         # 2 arrow: pick Run tool, drag
+        await pg.evaluate("(() => { const x = document.querySelector('#selbar:not([hidden]) [data-bar=close]'); if (x) x.click(); })()")   # the dragged token is still selected, so the bar has the toolbar's place: Close it
         await pg.click('[data-tool="arrow:run"]'); s=await center(pg,'#pitch')
         await drag(cdp,[s[0]-40,s[1]+40],[s[0]+40,s[1]-60]); await pg.wait_for_timeout(500)
         r=await rec(pg,'bd-shape'); print('arrows in frame 1:',len(r['frames'][0]['arrows']), r['frames'][0]['arrows'][-1]['style'] if r['frames'][0]['arrows'] else '')

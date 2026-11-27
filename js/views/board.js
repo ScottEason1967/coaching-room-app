@@ -116,7 +116,7 @@ const addIcon = k => {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="6" rx="3" fill="#444"/><circle cx="12" cy="12" r="3.5" fill="#777" stroke="#fff"/></svg>';
 };
 const TOOLBAR = () => `<nav class="toolrail edtools" id="toolbar" aria-label="Board tools">${TOOLS.map(([k, l]) => `<button class="tool" data-tool="${k}" aria-label="${l}">${toolIcon(k)}<span>${l}</span></button>`).join('')}<button class="tool" data-act="addSheet" id="addB" aria-label="Add to the pitch">${toolIcon('add')}<span>Add</span></button></nav>`;
-// The bar that opens beside whatever is tapped (#selbar) lives in the host, next to the pitch, so it can move out of the way.
+// The selection bar (#selbar) docks in place of the toolbar while something is selected.
 const PITCHHOST = '<div class="pitchhost" id="pitchhost"><div class="pitchwrap" style="display:flex;justify-content:center;background:transparent"><svg class="pitch" id="pitch" role="img" aria-label="Tactics board"></svg></div><div class="selbar" id="selbar" role="toolbar" aria-label="Change what you tapped" hidden></div></div>';
 
 export default function boardView(el, [id], ctx) {
@@ -203,7 +203,7 @@ export default function boardView(el, [id], ctx) {
 
   const svg = el.querySelector('#pitch');
   const bar = el.querySelector('#selbar');
-  const hideBar = () => { bar.hidden = true; };
+  const hideBar = () => { bar.hidden = true; const tb = el.querySelector('#toolbar'); if (tb) tb.hidden = false; };
   const sizePitch = () => {
     const h = O() === 'h';
     const ar = aspect(team, h ? 'h' : 'v');
@@ -236,6 +236,13 @@ export default function boardView(el, [id], ctx) {
     ghosts: () => ghosts(),
     locked: () => playing
   });
+  // Scott, 27 Nov: once the bar was up it could not be got rid of, and it sat over Next frame.
+  // Every redraw re-checks it (so it goes when nothing is selected, e.g. after a frame change), a tap
+  // anywhere outside the bar and the pitch clears the selection, and the bar stays inside the pitch.
+  { const r0 = cv.render.bind(cv); let tm = 0; cv.render = (...a) => { const out = r0(...a); clearTimeout(tm); tm = setTimeout(() => { if (el.isConnected) placeBar(); }, 60); return out; }; }
+  const clearSel = () => { if (!cv.sel) { hideBar(); return; } cv.sel = null; cv.selT = null; cv.render(); renderInsp(); hideBar(); };
+  const outside = e => { if (!el.isConnected) { document.removeEventListener('pointerdown', outside, true); return; } if (bar.hidden || bar.contains(e.target) || svg.contains(e.target) || (e.target.closest && e.target.closest('#scrim, #insp'))) return; clearSel(); };
+  document.addEventListener('pointerdown', outside, true);
   let dragOn = false;
   const syncUR = () => { el.querySelector('#undoB').disabled = !undo.length; el.querySelector('#redoB').disabled = !redo.length; };
   function commit() { undo.push(snap); if (undo.length > 40) undo.shift(); redo.length = 0; snap = boardSnap(); syncUR(); save(); renderFrames(); }
@@ -391,11 +398,10 @@ export default function boardView(el, [id], ctx) {
   const setArrowStyle = (a, st) => { a.style = st; cv.o.changed(); cv.render(); renderInsp(); placeBar(); };
   const toggleKeep = (a, on) => { setKeep(a, on); cv.o.changed(); cv.render(); renderFrames(); renderInsp(); placeBar(); };
 
-  // ---- The bar that opens beside what you tapped. It sits next to the item, never on it and, where it can, not on other
-  // players either; near an edge it flips above, below or to the other side, and it always stays on screen.
+  // ---- The selection bar: it docks in the toolbar's place while something is selected, so it never covers the pitch.
   function barHtml(it) {
     const b1 = (act, inner, label, extra = '') => `<button type="button" data-bar="${act}" aria-label="${esc(label)}" ${extra}>${inner}</button>`;
-    const del = b1('del', `${I_BIN}<span>Delete</span>`, 'Delete', 'class="del"');
+    const del = b1('del', `${I_BIN}<span>Delete</span>`, 'Delete', 'class="del"') + b1('close', '<span aria-hidden="true" style="font-size:20px;line-height:1">×</span>', 'Close', 'class="close"');
     if (cv.selT === 'a') return Object.entries(ARROWS).map(([k, a]) => b1('st', `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><line x1="4" y1="18" x2="16" y2="8" stroke="${arrowColour(k, team)}" stroke-width="${a.w > .6 ? 3.6 : 2.6}" stroke-dasharray="${a.d ? a.d.split(' ').map(n => n * 3).join(' ') : ''}" stroke-linecap="round"/><path d="M19 5l-7 1.5 5.5 5.5z" fill="${arrowColour(k, team)}"/></svg>`, a.lab, `data-st="${k}" aria-pressed="${it.style === k}" class="${it.style === k ? 'on' : ''}" title="${a.lab}"`)).join('')
       + b1('keep', I_LOCK, it.keep ? 'Unlock: stop keeping this arrow on the next frames' : 'Lock: keep this arrow on the next frames', `aria-pressed="${!!it.keep}" class="${it.keep ? 'on' : ''}"`) + del;
     if (it.kind === 'us') { const p = S.get(it.pid); return b1('swap', p ? `${esc(p.num)} · ${esc((p.short || p.name || '').slice(0, 12))} ▾` : `${esc((it.role || 'Player').slice(0, 12))} · who? ▾`, 'Swap who this is', 'class="who"') + b1('details', 'Details', 'Details') + b1('lock', I_LOCK, pinned.has(it.id) ? 'Unlock this player so they can be dragged' : 'Lock this player in place', `aria-pressed="${pinned.has(it.id)}" class="${pinned.has(it.id) ? 'on' : ''}"`) + del; }
@@ -403,52 +409,22 @@ export default function boardView(el, [id], ctx) {
     if (it.kind === 'text') return b1('details', 'Details', 'Details') + del;
     return del;
   }
-  // The selected thing's shape on screen, relative to the host: a circle for a token, a line for an arrow.
-  function geom() {
-    const it = cv.selected(); const g = svg.querySelector('#cg'); if (!it || !g) return null;
-    const m = g.getScreenCTM(); if (!m) return null; const H = el.querySelector('#pitchhost').getBoundingClientRect(); const k = Math.hypot(m.a, m.b);
-    const P = (x, y) => { const q = svg.createSVGPoint(); q.x = x; q.y = y; const r = q.matrixTransform(m); return [r.x - H.left, r.y - H.top]; };
-    if (cv.selT === 'a') { const a = P(it.x1, it.y1), c = P(it.x2, it.y2); return { seg: [a, c], r: 8 }; }
-    const c = P(it.x, it.y); return { c, r: Math.max(1.5 * SURF.sc * k, 22) };
-  }
   function placeBar() {
     if (dragOn || playing || cv.mode !== 'select' || !cv.sel) { hideBar(); return; }
-    const it = cv.selected(); const gm = it && geom(); if (!gm) { hideBar(); return; }
-    { const H0 = el.querySelector('#pitchhost').getBoundingClientRect(); const c0 = gm.c || gm.seg[0]; if (c0[0] < -30 || c0[1] < -30 || c0[0] > H0.width + 30 || c0[1] > H0.height + 30) { hideBar(); return; } }   // zoomed in and it is out of view
-    bar.innerHTML = barHtml(it); bar.hidden = false; bar.style.visibility = 'hidden'; bar.style.left = '0px'; bar.style.top = '0px';
-    const bw = bar.offsetWidth, bh = bar.offsetHeight; const host = el.querySelector('#pitchhost'); const H = host.getBoundingClientRect();
-    // Room on screen (host coordinates): under the sticky header, above the toolbar, inside the window.
-    const hdr = document.getElementById('topbar'); const tbEl = el.querySelector('#toolbar');
-    const top = Math.max(0, hdr ? hdr.getBoundingClientRect().bottom : 0) + 4, bot = Math.min(innerHeight, tbEl ? tbEl.getBoundingClientRect().top : innerHeight) - 4;
-    const R = { l: 6 - H.left, r: innerWidth - 6 - H.left, t: top - H.top, b: bot - H.top };
-    const clampR = (l, t) => [Math.max(R.l, Math.min(R.r - bw, l)), Math.max(R.t, Math.min(R.b - bh, t))];
-    const hitsSel = (l, t) => { const pad = 6; if (gm.seg) { const [A, C] = gm.seg; for (let i = 0; i <= 30; i++) { const x = A[0] + (C[0] - A[0]) * i / 30, y = A[1] + (C[1] - A[1]) * i / 30; if (x > l - pad - gm.r * .4 && x < l + bw + pad + gm.r * .4 && y > t - pad - gm.r * .4 && y < t + bh + pad + gm.r * .4) return true; } return false; }
-      const dx = Math.max(l - gm.c[0], 0, gm.c[0] - (l + bw)), dy = Math.max(t - gm.c[1], 0, gm.c[1] - (t + bh)); return Math.hypot(dx, dy) < gm.r + pad; };
-    // Every other item's touch circle (the same size the canvas uses to decide a tap: 1.5, 0.75 or 1.1 tokens, at least 22 px).
-    const others = []; const gg = svg.querySelector('#cg'); const mm = gg.getScreenCTM(); const k = Math.hypot(mm.a, mm.b);
-    cv.m.items.forEach(o => { if (o.id === cv.sel || o.zone || o.kind === 'zone') return; const q = svg.createSVGPoint(); q.x = o.x; q.y = o.y; const r = q.matrixTransform(mm);
-      const big = isPerson(o); others.push([r.x - H.left, r.y - H.top, Math.max((big ? 1.5 : o.kind === 'ball' ? .75 : 1.1) * SURF.sc * k, 22)]); });
-    const hits = (l, t) => { let c = 0, m = 0; others.forEach(([x, y, r]) => { const dx = Math.max(l - x, 0, x - (l + bw)), dy = Math.max(t - y, 0, y - (t + bh)); if (Math.hypot(dx, dy) < r) c++; if (x >= l && x <= l + bw && y >= t && y <= t + bh) m++; }); return [c, m]; };
-    const gap = 8; const cand = [];
-    const anchors = gm.seg ? [gm.seg[0], gm.seg[1], [(gm.seg[0][0] + gm.seg[1][0]) / 2, (gm.seg[0][1] + gm.seg[1][1]) / 2]] : [gm.c];
-    // Above, below, right and left of the item, then the same spots shifted along the edge, then further out.
-    anchors.forEach(([x, y]) => { const r = gm.seg ? 6 : gm.r;
-      for (let j = 0; j < 6; j++) { const e = j * 18;
-        for (let sh = -4; sh <= 4; sh++) { const dx = sh * bw / 4, dy = sh * bh * .6;
-          cand.push([x - bw / 2 + dx, y + r + gap + e], [x - bw / 2 + dx, y - r - gap - bh - e], [x + r + gap + e, y - bh / 2 + dy], [x - r - gap - bw - e, y - bh / 2 + dy]); } } });
-    let best = null;
-    cand.forEach(([l0, t0], i) => { const [l, t] = clampR(l0, t0); if (hitsSel(l, t)) return;
-      const [c, m] = hits(l, t); const inside = l >= 0 && t >= 0 && l + bw <= H.width && t + bh <= H.height;
-      const sc2 = m * 1000 + c * 20 + (inside ? 0 : 4) + Math.hypot(l - l0, t - t0) / 40 + i * .0005 + Math.hypot(l + bw / 2 - anchors[0][0], t + bh / 2 - anchors[0][1]) / 200;
-      if (!best || sc2 < best.s) best = { l, t, s: sc2, c, m }; });
-    if (!best) { const [l, t] = clampR(gm.seg ? gm.seg[0][0] - bw / 2 : gm.c[0] - bw / 2, gm.seg ? Math.min(gm.seg[0][1], gm.seg[1][1]) - gap - bh : gm.c[1] - gm.r - gap - bh); best = { l, t }; }
-    bar.style.left = Math.round(best.l) + 'px'; bar.style.top = Math.round(best.t) + 'px'; bar.style.visibility = ''; bar.dataset.covers = best.c == null ? '' : best.c + ',' + best.m;   // touch circles and item centres under the bar
+    const it = cv.selected(); if (!it) { hideBar(); return; }
+    // Scott, 27 Nov: a bar floating on the pitch got in the way (over players, over Next frame) and was
+    // hard to get rid of. It now takes the toolbar's place at the bottom while something is selected:
+    // nothing on the pitch or around it is covered, and Close (or a tap anywhere else) brings the tools back.
+    bar.innerHTML = barHtml(it); const tb = el.querySelector('#toolbar');
+    if (tb && bar.previousElementSibling !== tb) tb.after(bar);
+    bar.classList.add('docked'); bar.style.left = ''; bar.style.top = ''; bar.style.maxWidth = ''; bar.style.visibility = '';
+    bar.hidden = false; if (tb) tb.hidden = true;
     bar.querySelectorAll('[data-bar]').forEach(x => x.onclick = () => barAct(x.dataset.bar, x));
   }
-  const placeBarSoon = debounce(placeBar, 60);
   function barAct(a, x) {
     const it = cv.selected(); if (!it) return;
     if (a === 'del') { cv.remove(); return; }
+    if (a === 'close') { clearSel(); return; }
     if (a === 'st') return setArrowStyle(it, x.dataset.st);
     if (a === 'keep') return toggleKeep(it, !it.keep);
     if (a === 'lock') { pinned.has(it.id) ? pinned.delete(it.id) : pinned.add(it.id); toast(pinned.has(it.id) ? 'Locked: it stays put until you unlock it' : 'Unlocked'); return placeBar(); }
@@ -627,9 +603,8 @@ export default function boardView(el, [id], ctx) {
   }
 
   const onResize = debounce(() => { if (svg.isConnected && orient === 'auto') { sizePitch(); cv.render(); } }, 150);
-  window.addEventListener('resize', onResize); window.addEventListener('scroll', placeBarSoon, { passive: true });
-  const r0 = cv.render.bind(cv); cv.render = o => { r0(o); if (!o) placeBarSoon(); };
+  window.addEventListener('resize', onResize);
   document.body.classList.add('editing');
   sizePitch(); cv.render(); renderFrames(); frameFields(); renderInsp();
-  return () => { save.flush(); window.removeEventListener('resize', onResize); window.removeEventListener('scroll', placeBarSoon); document.body.classList.remove('editing'); if (fsOn) { document.body.style.overflow = ''; document.body.classList.remove('fsmode'); } };
+  return () => { save.flush(); window.removeEventListener('resize', onResize); document.body.classList.remove('editing'); if (fsOn) { document.body.style.overflow = ''; document.body.classList.remove('fsmode'); } };
 }

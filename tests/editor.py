@@ -1,4 +1,4 @@
-# Board editor rebuild (27 Nov 2026): the bar beside a tapped item, the bottom toolbar and Add sheet, Shoot, Next frame
+# Board editor rebuild (27 Nov 2026): the selection bar that docks in the toolbar's place, the bottom toolbar and Add sheet, Shoot, Next frame
 # (follow arrows, opposition reacts, Blank copy), Undo and Redo, and Test it keeping the whole pitch on screen.
 # Football and futsal, phone 390 x 844 and laptop 1280 x 800.
 import asyncio, json, sys
@@ -51,6 +51,11 @@ async def into_view(pg, x, y):
 async def tap(pg, x, y):
     p = await into_view(pg, x, y); await pg.mouse.click(p[0], p[1]); await pg.wait_for_timeout(300)
 
+async def desel(pg):
+    # the bar takes the toolbar's place while something is selected: Close it to get the tools back, as a coach would
+    if await pg.evaluate("(() => { const b = document.querySelector('#selbar'); return !!b && !b.hidden; })()"):
+        await pg.click('#selbar [data-bar=close]'); await pg.wait_for_timeout(200)
+
 async def bar_info(pg):
     return await pg.evaluate("""() => { const bar = document.querySelector('#selbar'); if (!bar || bar.hidden) return null; const r = bar.getBoundingClientRect();
         const hdr = document.getElementById('topbar').getBoundingClientRect(), tb = document.querySelector('#toolbar').getBoundingClientRect();
@@ -77,18 +82,15 @@ async def run_sport(b, sport, phone):
     top = await pg.evaluate("['#undoB', '#redoB', '[data-act=play]'].map(s => { const e = document.querySelector(s); const r = e && e.getBoundingClientRect(); return e ? [Math.round(r.width), Math.round(r.height)] : null })")
     check(f'{tag}: Undo, Redo and Play at the top, 44 px or more', all(t and t[0] >= 44 and t[1] >= 44 for t in top), top)
     check(f'{tag}: no floating Delete button on the pitch', await pg.locator('.pitchbin, [data-railrm]').count() == 0)
-    # ---- tap a player: the bar sits beside it
+    # ---- tap a player: the bar takes the toolbar's place
     pid = (await pg.evaluate("import('./js/store.js').then(S => S.get('%s').frames[0].items.find(i => i.kind === 'us' && i.x === %s && i.y === %s).id)" % (bid, g['P1'][0], g['P1'][1])))
     await tap(pg, *g['P1'])
     bi = await bar_info(pg)
     check(f'{tag}: tapping a player opens a bar', bi is not None)
     if bi:
-        p = await scr(pg, *g['P1']); sc = 2.6 if sport == 'football' else 1.1; rad = sc * bi['k']   # the token's radius on screen
-        check(f'{tag}: the player bar is fully on screen (under the header, above the toolbar)', on_screen(bi), bi)
-        check(f'{tag}: the player bar does not cover the player', circle_clear(bi, p[0], p[1], rad), (bi, p, rad))
         check(f'{tag}: every control in the bar is 44 px or more', all(w >= 44 and h >= 44 for w, h in bi['btns']), bi['btns'])
         labs = await pg.evaluate("[...document.querySelectorAll('#selbar button')].map(b => b.getAttribute('aria-label'))")
-        check(f'{tag}: the player bar has who it is, Details, lock and Delete', len(labs) == 4 and labs[0] == 'Swap who this is' and labs[1] == 'Details' and labs[2].lower().find('lock') >= 0 and labs[3] == 'Delete', labs)
+        check(f'{tag}: the player bar has who it is, Details, lock, Delete and Close', len(labs) == 5 and labs[0] == 'Swap who this is' and labs[1] == 'Details' and labs[2].lower().find('lock') >= 0 and labs[3] == 'Delete' and labs[4] == 'Close', labs)
     await pg.screenshot(path=f'/tmp/editor-{sport}-{"phone" if phone else "laptop"}-player.png')
     n0 = await counts(pg, bid)
     # Delete in the bar removes it; Undo brings it back; Redo removes again
@@ -102,19 +104,15 @@ async def run_sport(b, sport, phone):
     await pg.click('#redoB'); await pg.wait_for_timeout(300)
     check(f'{tag}: Redo takes them off again', await pg.evaluate("document.querySelectorAll('#pitch [data-t=i]').length") == n0['n'] - 1)
     await pg.click('#undoB'); await pg.wait_for_timeout(300)
-    # ---- tap an arrow: the bar sits beside it and not on it
+    # ---- tap an arrow: the same docked bar, with the arrow types
     mid = ((g['A'][0] + g['A'][2]) / 2, (g['A'][1] + g['A'][3]) / 2)
     await tap(pg, *mid)
     bi = await bar_info(pg)
     check(f'{tag}: tapping an arrow opens a bar', bi is not None)
     if bi:
-        a = await scr(pg, g['A'][0], g['A'][1]); c = await scr(pg, g['A'][2], g['A'][3])
-        clear = all(not (bi['l'] - 2 < a[0] + (c[0] - a[0]) * t / 40 < bi['r'] + 2 and bi['t'] - 2 < a[1] + (c[1] - a[1]) * t / 40 < bi['b'] + 2) for t in range(41))
-        check(f'{tag}: the arrow bar is fully on screen', on_screen(bi), bi)
-        check(f'{tag}: the arrow bar does not cover the arrow', clear, (bi, a, c))
         check(f'{tag}: every control in the arrow bar is 44 px or more', all(w >= 44 and h >= 44 for w, h in bi['btns']), bi['btns'])
         labs = await pg.evaluate("[...document.querySelectorAll('#selbar button')].map(b => b.getAttribute('aria-label'))")
-        check(f'{tag}: the arrow bar has Pass, Run, Dribble, Press, Shoot, lock and Delete', labs[:5] == ['Pass', 'Run', 'Dribble', 'Press', 'Shoot'] and len(labs) == 7 and labs[6] == 'Delete', labs)
+        check(f'{tag}: the arrow bar has Pass, Run, Dribble, Press, Shoot, lock, Delete and Close', labs[:5] == ['Pass', 'Run', 'Dribble', 'Press', 'Shoot'] and len(labs) == 8 and labs[6] == 'Delete' and labs[7] == 'Close', labs)
     await pg.screenshot(path=f'/tmp/editor-{sport}-{"phone" if phone else "laptop"}-arrow.png')
     await pg.click('#selbar [data-st=shot]'); await pg.wait_for_timeout(300)
     st = await pg.evaluate("import('./js/store.js').then(S => S.get('%s').frames[0].arrows[0].style)" % bid)
@@ -128,9 +126,10 @@ async def run_sport(b, sport, phone):
     await tap(pg, g['P1'][0] + .6, g['P1'][1] - .6 + 3.2)   # (nothing there: just deselects)
     await tap(pg, g['O'][0], g['O'][1])
     labs = await pg.evaluate("[...document.querySelectorAll('#selbar button')].map(b => b.getAttribute('aria-label'))")
-    check(f'{tag}: an opponent has Details, lock and Delete', labs == ['Details', 'Lock in place', 'Delete'], labs)
+    check(f'{tag}: an opponent has Details, lock, Delete and Close', labs == ['Details', 'Lock in place', 'Delete', 'Close'], labs)
     # ---- Add sheet: opponent
     await pg.evaluate("window.scrollTo(0, 0)"); await pg.wait_for_timeout(200)
+    await desel(pg)
     await pg.click('#addB'); await pg.wait_for_timeout(300)
     opts = await pg.evaluate("[...document.querySelectorAll('#addSheet [data-add]')].map(b => b.dataset.add)")
     check(f'{tag}: the Add sheet offers opponent, ball, keeper, cone, mannequin and label', opts == ['opp', 'ball', 'gk', 'cone', 'mannequin', 'text'], opts)
@@ -144,6 +143,7 @@ async def run_sport(b, sport, phone):
     check(f'{tag}: pick Opponent, tap the pitch: one opponent is added', o1 == o0 + 1, (o0, o1))
     check(f'{tag}: the tool goes back to Move after placing an opponent', await pg.evaluate("document.querySelector('[data-tool=select]').classList.contains('on')"))
     # ---- Shoot draws a red thick `shot` arrow
+    await desel(pg)
     await pg.evaluate("window.scrollTo(0, 0)"); await pg.click('[data-tool="arrow:shot"]'); await pg.wait_for_timeout(150)
     a = await into_view(pg, g['A'][0], g['A'][1] - 6); c = await scr(pg, g['GOAL'][0], g['GOAL'][1])
     await pg.mouse.move(a[0], a[1]); await pg.mouse.down(); await pg.mouse.move((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, steps=4); await pg.mouse.move(c[0], c[1], steps=4); await pg.mouse.up(); await pg.wait_for_timeout(300)
@@ -154,14 +154,6 @@ async def run_sport(b, sport, phone):
     pw = (2.6 if sport == 'football' else 1.1)
     check(f'{tag}: a shot is drawn solid, thick (wider than a pass) and red', look[1] == '' and float(look[0]) >= .75 * pw and look[2].lower() in ('#e11d48', '#c8102e'), look)
     await pg.screenshot(path=f'/tmp/editor-{sport}-{"phone" if phone else "laptop"}-shot.png')
-    # ---- near the edges the bar flips and still stays on screen and off the item
-    corners = [(4, 4), (64, 4), (4, 101), (64, 101)] if sport == 'football' else [(2, 2), (18, 2), (2, 38), (18, 38)]
-    bid2 = await pg.evaluate("""([c, id]) => import('./js/store.js').then(S => { const b = S.get(id); const f = b.frames[0]; const us = f.items.filter(i => i.kind === 'us'); c.forEach((q, i) => { us[i].x = q[0]; us[i].y = q[1]; }); S.put(b); return b.id; })""", [corners, bid])
-    await pg.evaluate("location.reload()"); await pg.wait_for_timeout(1000)
-    for i, (cx, cy) in enumerate(corners):
-        await tap(pg, cx, cy); bi = await bar_info(pg); p = await scr(pg, cx, cy)
-        ok = bi is not None and on_screen(bi) and circle_clear(bi, p[0], p[1], (2.6 if sport == 'football' else 1.1) * bi['k'])
-        check(f'{tag}: a player in corner {i + 1} gets a bar that is on screen and clear of them', ok, (bi, p))
     check(f'{tag}: no page errors', not pg.errs, pg.errs)
     await ctx.close()
 
@@ -357,17 +349,19 @@ async def run_player_bar(b, sport):
     a = await into_view(pg, *g['P1']); await pg.mouse.move(a[0], a[1]); await pg.mouse.down(); await pg.mouse.move(a[0] + 30, a[1] - 30, steps=5); await pg.mouse.up(); await pg.wait_for_timeout(300)
     pos = await pg.evaluate("""(id) => import('./js/store.js').then(S => { const p = S.get(id).frames[0].items.find(i => i.kind === 'us' && i.pid === '%s'); return [p.x, p.y]; })""" % w0[0], bid)
     check(f'{tag}: once unlocked they drag again', pos != list(g['P1']), pos)
-    # dragging hides the bar and drops it back beside them afterwards
-    check(f'{tag}: the bar comes back beside them after a drag', await bar_info(pg) is not None)
+    # dragging hides the bar and brings it back afterwards
+    check(f'{tag}: the bar comes back after a drag', await bar_info(pg) is not None)
     # Ball and kit: Delete only
+    await desel(pg)
     await pg.evaluate("window.scrollTo(0, 0)"); await pg.click('#addB'); await pg.click('#addSheet [data-add=cone]'); await tap(pg, *GEOM[sport]['EMPTY'])
     await pg.click('[data-tool=select]'); await tap(pg, *GEOM[sport]['EMPTY'])
     labs = await pg.evaluate("[...document.querySelectorAll('#selbar button')].map(b => b.getAttribute('aria-label'))")
-    check(f'{tag}: a cone has Delete only', labs == ['Delete'], labs)
+    check(f'{tag}: a cone has Delete and Close only', labs == ['Delete', 'Close'], labs)
     # a squad player from the bench goes on where you tap
     n0 = (await counts(pg, bid))['us']
     cur = await pg.evaluate("""(id) => import('./js/store.js').then(S => { const p = S.get(id).frames[0].items.find(i => i.kind === 'us' && i.pid === '%s'); return [p.x, p.y]; })""" % w0[0], bid)
     await tap(pg, *cur); await pg.click('#selbar [data-bar=del]'); await pg.wait_for_timeout(300)
+    await desel(pg)
     await pg.evaluate("window.scrollTo(0, 0)"); await pg.click('#addB'); await pg.wait_for_timeout(300)
     check(f'{tag}: the Add sheet lists players who are not on the pitch', await pg.locator('#addSheet [data-addp]').count() >= 1)
     await pg.click('#addSheet [data-addp]'); await tap(pg, *GEOM[sport]['EMPTY'][::-1] if False else (GEOM[sport]['EMPTY'][0], GEOM[sport]['EMPTY'][1] - 6))
@@ -375,52 +369,78 @@ async def run_player_bar(b, sport):
     check(f'{tag}: no page errors', not pg.errs, pg.errs)
     await ctx.close()
 
-# Screen centres of every item except the selected one, the bar, and the room the bar may use (under the header, above the toolbar).
-PROBE = """() => { const bar = document.querySelector('#selbar'); const s = document.querySelector('#pitch'); const m = s.querySelector('#cg').getScreenCTM();
-  const sel = [...s.querySelectorAll('[data-t=i]')].find(g => g.querySelector('circle[stroke="#00E5FF"]')); const selId = sel && sel.dataset.id;
-  const pts = [...s.querySelectorAll('[data-t=i]')].filter(g => g.dataset.id !== selId).map(g => { const q = s.createSVGPoint(); const t = g.getAttribute('transform').match(/translate\\(([-\\d.]+) ([-\\d.]+)\\)/); q.x = +t[1]; q.y = +t[2]; const r = q.matrixTransform(m); return [r.x, r.y]; });
-  const hdr = document.getElementById('topbar').getBoundingClientRect().bottom + 4, tb = document.querySelector('#toolbar').getBoundingClientRect().top - 4;
-  const r = bar.getBoundingClientRect(); const sc = new DOMRect(); let selRect = null; if (sel) { const q = sel.getBoundingClientRect(); selRect = [q.left, q.top, q.right, q.bottom]; }
-  return { bar: [r.left, r.top, r.right, r.bottom], pts, room: [6, hdr, innerWidth - 6, tb], sel: selRect, covers: bar.dataset.covers }; }"""
+ITEMS = """() => { const s = document.querySelector('#pitch'); return [...s.querySelectorAll('[data-t=i]')].map(g => { const q = g.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }); }"""
+RECT = "s => { const e = document.querySelector(s); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }"
+def inside(r, pts):
+    return {i for i, (x, y) in enumerate(pts) if r[0] <= x <= r[2] and r[1] <= y <= r[3]}
+async def sel_ring(pg):
+    return await pg.evaluate("!!document.querySelector('#pitch circle[stroke=\"#00E5FF\"], #pitch [data-sel]')")
+async def barup(pg): return await pg.evaluate("(() => { const b = document.querySelector('#selbar'); return !!b && !b.hidden; })()")
+async def tbup(pg): return await pg.evaluate("(() => { const b = document.querySelector('#toolbar'); return !!b && !b.hidden && b.getBoundingClientRect().height > 0; })()")
 
-def under(bar, pts):
-    return sum(1 for x, y in pts if bar[0] <= x <= bar[2] and bar[1] <= y <= bar[3])
-def best_possible(info):
-    # scan every spot the bar could take inside the room, not touching the selected item, and count centres under it
-    w, h = info['bar'][2] - info['bar'][0], info['bar'][3] - info['bar'][1]; r0 = info['room']; sel = info['sel']; best = None
-    x = r0[0]
-    while x + w <= r0[2]:
-        y = r0[1]
-        while y + h <= r0[3]:
-            if not (sel and x < sel[2] + 4 and x + w > sel[0] - 4 and y < sel[3] + 4 and y + h > sel[1] - 4):
-                n = under([x, y, x + w, y + h], info['pts']); best = n if best is None else min(best, n)
-            y += 6
-        x += 6
-    return best
-
-async def run_crowd(b, sport):
-    tag = f'{sport} phone'; g = GEOM[sport]
-    ctx, pg = await boot(b, sport, True); bid = await make_board(pg, sport); await open_board(pg, bid)
-    # the real case: the player low on the left with the fix and others near (futsal screenshot 1)
-    await tap(pg, *g['P1']); info = await pg.evaluate(PROBE)
-    free = best_possible(info); n = under(info['bar'], info['pts'])
-    check(f'{tag}: crowded board: no other player or ball is under the bar when a free spot exists', not (free == 0 and n > 0), (free, n, info['bar']))
-    # a spot with no other item under it exists in this layout, so the bar must be on it
-    check(f'{tag}: crowded board: the bar covers no other item centre', n == 0, (n, free))
-    # hide while dragging, back on release
-    a = await into_view(pg, *g['P1']); await pg.mouse.move(a[0], a[1]); await pg.mouse.down(); await pg.mouse.move(a[0] + 20, a[1] - 20, steps=4)
-    check(f'{tag}: the bar is hidden while dragging', await pg.evaluate("document.querySelector('#selbar').hidden"))
+async def run_dock(b, sport, phone):
+    tag = f"{sport} {'phone' if phone else 'laptop'}"; g = GEOM[sport]
+    ctx, pg = await boot(b, sport, phone); bid = await make_board(pg, sport)
+    # two frames, so a frame change can be tried
+    await pg.evaluate("""(id) => import('./js/store.js').then(S => { const b = S.get(id); b.frames.push(JSON.parse(JSON.stringify(b.frames[0]))); b.frames[1].id = 'f2'; S.put(b); })""", bid)
+    await open_board(pg, bid)
+    # ---- selected: the bar is where the toolbar was, and covers nothing the toolbar would not have
+    await tap(pg, *g['P1'])
+    check(f'{tag}: bar shown and toolbar hidden when something is selected', await barup(pg) and not await tbup(pg))
+    check(f'{tag}: the bar sits in the toolbar\'s place (right after it, in the same parent)', await pg.evaluate("document.querySelector('#selbar').previousElementSibling === document.querySelector('#toolbar')"))
+    pts = await pg.evaluate(ITEMS); br = await pg.evaluate("(" + RECT + ")('#selbar')")
+    under_bar = inside(br, pts)
+    check(f'{tag}: the bar stays inside the screen', br[0] >= 0 and br[2] <= await pg.evaluate("innerWidth") and br[3] <= await pg.evaluate("innerHeight") + 1, br)
+    # Close brings the toolbar back; the toolbar's own footprint is the yardstick
+    await pg.click('#selbar [data-bar=close]'); await pg.wait_for_timeout(250)
+    check(f'{tag}: Close hides the bar, brings the toolbar back and clears the selection', not await barup(pg) and await tbup(pg) and not await sel_ring(pg))
+    tr = await pg.evaluate("(" + RECT + ")('#toolbar')")
+    pts2 = await pg.evaluate(ITEMS)
+    under_tb = inside(tr, pts2) if tr else set()
+    check(f'{tag}: the bar covers no pitch item that the toolbar would not have covered', under_bar <= under_tb | inside([0, br[1], 9999, 9999], []) or all(pts[i][1] > tr[1] - 2 for i in under_bar), (under_bar, under_tb, br, tr))
+    # ---- Next frame: the tap clears the bar and the sheet opens on that same tap
+    await tap(pg, *g['P1']); assert await barup(pg)
+    await pg.evaluate("window.scrollTo(0, 0)"); await pg.wait_for_timeout(150)
+    await pg.click('#nextB'); await pg.wait_for_timeout(350)
+    check(f'{tag}: tapping Next frame with something selected clears the bar and opens the sheet on that tap', not await barup(pg) and await pg.locator('#nextSheet').count() == 1 and await tbup(pg))
+    await pg.click('#nfX'); await pg.wait_for_timeout(250)
+    # ---- a tap on empty pitch clears it
+    await tap(pg, *g['P1']); assert await barup(pg)
+    await tap(pg, *g['EMPTY'])
+    check(f'{tag}: a tap on empty pitch clears the bar', not await barup(pg) and await tbup(pg) and not await sel_ring(pg))
+    # ---- changing frame clears it
+    await tap(pg, *g['P1']); assert await barup(pg)
+    await pg.evaluate("window.scrollTo(0, 0)"); await pg.wait_for_timeout(150)
+    await pg.click('#fchips [data-fc="1"]'); await pg.wait_for_timeout(350)
+    check(f'{tag}: changing frame clears the bar', not await barup(pg) and await tbup(pg))
+    await pg.click('#fchips [data-fc="0"]'); await pg.wait_for_timeout(300)
+    # ---- Undo clears it (select, change something with the bar, Undo)
+    await tap(pg, *g['O'])
+    await pg.click('#selbar [data-bar=del]'); await pg.wait_for_timeout(300)
+    await tap(pg, *g['P1']); assert await barup(pg)
+    await pg.evaluate("window.scrollTo(0, 0)"); await pg.wait_for_timeout(150)
+    await pg.click('#undoB'); await pg.wait_for_timeout(400)
+    check(f'{tag}: Undo clears the bar', not await barup(pg) and await tbup(pg))
+    # ---- Details is a sheet: it does not clear the selection
+    await tap(pg, *g['P1']); await pg.click('#selbar [data-bar=details]'); await pg.wait_for_timeout(300)
+    check(f'{tag}: Details opens a sheet and the selection stays', await pg.locator('#detSheet').count() == 1 and await barup(pg) and await sel_ring(pg))
+    await pg.click('#detX'); await pg.wait_for_timeout(300)
+    check(f'{tag}: after closing the sheet the bar is still there', await barup(pg) and await sel_ring(pg))
+    # ---- Delete still works
+    n0 = await counts(pg, bid)
+    await pg.click('#selbar [data-bar=del]'); await pg.wait_for_timeout(300)
+    n1 = await counts(pg, bid)
+    check(f'{tag}: Delete removes the player and the bar goes with it', n1['us'] == n0['us'] - 1 and not await barup(pg) and await tbup(pg), (n0, n1))
+    # ---- a drag hides the bar and it returns on release
+    await tap(pg, *g['EMPTY'])
+    pid = await pg.evaluate("import('./js/store.js').then(S => S.get('%s').frames[0].items.find(i => i.kind === 'us').id)" % bid)
+    it = await pg.evaluate("import('./js/store.js').then(S => { const i = S.get('%s').frames[0].items.find(i => i.kind === 'us'); return [i.x, i.y]; })" % bid)
+    await tap(pg, *it)
+    a = await into_view(pg, *it); await pg.mouse.move(a[0], a[1]); await pg.mouse.down(); await pg.mouse.move(a[0] + 20, a[1] - 20, steps=4)
+    check(f'{tag}: the bar is hidden while dragging (and the toolbar is back)', not await barup(pg))
     await pg.mouse.up(); await pg.wait_for_timeout(300)
-    check(f'{tag}: and it comes back on release', not await pg.evaluate("document.querySelector('#selbar').hidden"))
-    # unavoidable: fill the court with opponents so that every spot covers something; it must pick the fewest
-    items = [(x * 3.0 + 1.5, y * 3.0 + 1.5) for x in range(int((20 if sport == 'futsal' else 68) // 3)) for y in range(int((40 if sport == 'futsal' else 105) // 3))]
-    await pg.evaluate("""([id, pts]) => import('./js/store.js').then(S => { const b = S.get(id); const f = b.frames[0]; f.arrows = []; f.items = f.items.filter(i => i.kind === 'us').slice(0, 1).concat(pts.map((p, i) => ({ id: 'z' + i, kind: 'opp', x: p[0], y: p[1], label: '' }))); window.__sel = f.items[0].id; S.put(b); })""", [bid, items])
-    await pg.evaluate("location.reload()"); await pg.wait_for_timeout(1000)
-    sx, sy = await pg.evaluate("import('./js/store.js').then(S => { const i = S.get('%s').frames[0].items[0]; return [i.x, i.y]; })" % bid)
-    await tap(pg, sx, sy); info = await pg.evaluate(PROBE)
-    n = under(info['bar'], info['pts']); best = best_possible(info)
-    check(f'{tag}: no free spot at all: the bar still shows, on screen, and covers close to the fewest items', info is not None and best is not None and n <= best + 2, (n, best))
-    check(f'{tag}: that crowded case really is unavoidable (something is under the best spot)', best >= 1, best)
+    check(f'{tag}: and it comes back on release', await barup(pg))
+    check(f'{tag}: no page errors', not pg.errs, pg.errs)
     await ctx.close()
 
 async def main():
@@ -432,10 +452,12 @@ async def main():
         for sport in ['football', 'futsal']:
             await run_next(b, sport, True); await run_react_unit(b, sport)
         await run_next(b, 'football', False)
-        for sport in ['football', 'futsal']: await run_player_bar(b, sport); await run_crowd(b, sport)
+        for sport in ['football', 'futsal']: await run_player_bar(b, sport)
         for sport in ['football', 'futsal']:
             await run_testit(b, sport, True)
         await run_testit(b, 'football', False); await run_testit(b, 'futsal', False)
+        for sport in ['football', 'futsal']:
+            await run_dock(b, sport, True); await run_dock(b, sport, False)
         await b.close()
     print('FAILS:', fails)
 asyncio.run(main())
