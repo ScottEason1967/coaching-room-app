@@ -37,6 +37,26 @@ export function oppItems(shape, positions = true, sport = null) {
 }
 const oppOptions = (sel, sport) => Object.keys(pack(sport).oppShapes).map(f => `<option value="${esc(f)}" ${f === sel ? 'selected' : ''}>${esc(f)}</option>`).join('');
 
+// Next frame follows the arrows drawn on this one: a run or press takes the player at its tail to its
+// head, a dribble takes the player and the ball, a pass takes the ball. "At its tail" means the nearest
+// player (or ball) within a token's reach of where the arrow starts. Locked arrows (keep) are left alone,
+// and nothing moves twice. Returns a short description of what moved, or '' if nothing did.
+export function followArrows(f, sc) {
+  const PEOPLE = ['us', 'opp', 'att', 'def', 'gk', 'neu', 'coach'];
+  const reach = 1.8 * (sc || 1), done = new Set(); let players = 0, ball = false;
+  const near = (x, y, ok) => { let best = null; (f.items || []).forEach(it => { if (done.has(it.id) || !ok(it)) return; const d = Math.hypot(it.x - x, it.y - y); if (d <= reach && (!best || d < best.d)) best = { it, d }; }); return best && best.it; };
+  (f.arrows || []).filter(a => !a.keep).forEach(a => {
+    const dx = a.x2 - a.x1, dy = a.y2 - a.y1;
+    const go = it => { it.x = +(it.x + dx).toFixed(2); it.y = +(it.y + dy).toFixed(2); done.add(it.id); };
+    if (a.style === 'pass') { const bl = near(a.x1, a.y1, it => it.kind === 'ball'); if (bl) { bl.x = a.x2; bl.y = a.y2; done.add(bl.id); ball = true; } return; }
+    const p = near(a.x1, a.y1, it => PEOPLE.includes(it.kind)); if (!p) return;
+    if (a.style === 'dribble') { const bl = near(p.x, p.y, it => it.kind === 'ball'); if (bl) { go(bl); ball = true; } }
+    go(p); players++;
+  });
+  const parts = []; if (players) parts.push(players === 1 ? '1 player' : players + ' players'); if (ball) parts.push('the ball');
+  return parts.join(' and ');
+}
+
 export function newBoardFrame(T, formation, withOpp) {
   const t = S.get(T); const [bx, by] = pack(t).surface.ball;
   const items = autoXI(T, formation).concat([{ id: 'b', kind: 'ball', x: bx, y: by }]);
@@ -83,7 +103,9 @@ const toolIcon = (k) => {
 };
 
 const RAIL = () => `<div class="toolrail" role="toolbar" aria-label="Board tools">${TOOLS.map(([k, l]) => `<button class="tool" data-tool="${k}">${toolIcon(k)}<span>${l}</span></button>`).join('')}</div>`;
-const PITCHWRAP = '<div class="pitchwrap" style="display:flex;justify-content:center;background:transparent"><svg class="pitch" id="pitch" role="img" aria-label="Tactics board"></svg></div>';
+// The bin floats on the pitch's top corner while something is selected, so deleting never means
+// scrolling down to the panel under the pitch (Scott, 27 Nov 2026).
+const PITCHWRAP = '<div class="pitchwrap" style="display:flex;justify-content:center;background:transparent"><svg class="pitch" id="pitch" role="img" aria-label="Tactics board"></svg><button class="pitchbin" data-railrm hidden aria-label="Delete what is selected"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg><span>Delete</span></button></div>';
 
 export default function boardView(el, [id], ctx) {
   const b = S.get(id);
@@ -190,11 +212,12 @@ export default function boardView(el, [id], ctx) {
       return it;
     },
     changed: () => { undo.push(snap); if (undo.length > 40) undo.shift(); snap = JSON.stringify(fr()); el.querySelector('#undoB').disabled = false; save(); renderFrames(); },
-    onSelect: () => renderInsp(),
+    onSelect: () => { renderInsp(); el.querySelectorAll('[data-railrm]').forEach(x => x.hidden = !cv.sel); },
     locked: () => playing
   });
   const setTool = k => { cv.mode = k; el.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('on', x.dataset.tool === k)); };
   el.querySelectorAll('[data-tool]').forEach(x => x.onclick = () => setTool(x.dataset.tool));
+  el.querySelectorAll('[data-railrm]').forEach(x => x.onclick = () => { if (cv.sel) cv.remove(); });
   setTool('select');
 
   function renderFrames() {
@@ -375,8 +398,11 @@ export default function boardView(el, [id], ctx) {
     pan: a => { const [x, y] = a.split(',').map(Number); cv.pan(x * .4, y * .4); },
     rm: () => cv.remove(),
     addFrame: () => {
-      const f = clone(fr()); f.id = uid(); f.name = SPB && ['Setup', 'Move', 'Finish'][b.frames.length] || 'Frame ' + (b.frames.length + 1); f.notes = ''; f.arrows = f.arrows.filter(a => a.keep);
-      b.frames.splice(fi + 1, 0, f); S.put(b); selectFrame(fi + 1); toast('New frame: move players to show what happens next');
+      const f = clone(fr()); f.id = uid(); f.name = SPB && ['Setup', 'Move', 'Finish'][b.frames.length] || 'Frame ' + (b.frames.length + 1); f.notes = '';
+      const moved = followArrows(f, cv.o.scale());
+      f.arrows = f.arrows.filter(a => a.keep);
+      b.frames.splice(fi + 1, 0, f); S.put(b); selectFrame(fi + 1);
+      toast(moved ? `New frame: ${moved} moved along the arrows. Drag anything to adjust.` : 'New frame: move players to show what happens next');
     },
     shape: () => shapeSheet(),
     frameMenu: () => frameMenu(),

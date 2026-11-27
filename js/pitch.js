@@ -193,13 +193,22 @@ export class Canvas {
       const d = Math.hypot(pt.x - it.x, pt.y - it.y);
       if (d <= r && (!best || d < best.d)) best = { it, d };
     });
+    // Arrows count too: most start at a player, and a player's big touch circle used to win every tap
+    // near the line, so an arrow could hardly be selected on a phone. The closer of the two wins.
+    const ar = Math.max(1.6 * sc, this.minR || 0);
+    (this.m.arrows || []).forEach(a => {
+      const dx = a.x2 - a.x1, dy = a.y2 - a.y1, L = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((pt.x - a.x1) * dx + (pt.y - a.y1) * dy) / L));
+      const d = Math.hypot(pt.x - (a.x1 + t * dx), pt.y - (a.y1 + t * dy));
+      if (d <= ar && (!best || d < best.d)) best = { it: a, d, arrow: true };
+    });
     return best;
   }
   down(e) {
     if (this.o.locked && this.o.locked()) return;
     if (e.button && e.button !== 0) return;
     const pt = this.pt(e); let t = e.target.closest('[data-id]'); const W = this.o.size();
-    if (!this.mode.startsWith('add:') && !this.mode.startsWith('arrow:')) { const near = this.nearest(pt); if (near) t = this.svg.querySelector(`[data-id="${near.it.id}"]`) || t; }
+    if (!this.mode.startsWith('add:') && !this.mode.startsWith('arrow:')) { const near = this.nearest(pt); if (near) t = this.svg.querySelector(`[data-id="${near.it.id}"][data-t="${near.arrow ? 'a' : 'i'}"]`) || t; }
     try { this.svg.setPointerCapture(e.pointerId); } catch (_) {}
     if (this.mode.startsWith('add:')) {
       const it = this.o.newItem(this.mode.slice(4), +this.clamp(pt.x, 0, W[0]).toFixed(2), +this.clamp(pt.y, 0, W[1]).toFixed(2));
