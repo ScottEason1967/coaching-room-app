@@ -16,7 +16,7 @@ MK = """import('./js/store.js').then(async S => { const T = S.team().id;
   const arrow = (f, x1, y1, x2, y2) => f.arrows.push({ id: 'a' + Math.random(), style: 'pass', x1, y1, x2, y2 });
   const cl = o => JSON.parse(JSON.stringify(o));
   const f1 = cl(f0); f1.name = 'Keeper has it'; mv(f1, 'GK', 0, 10, 38); ball(f1, 10, 37); arrow(f1, 10, 37, 5, 30);
-  const f2 = cl(f1); f2.name = 'Out to the ala'; f2.arrows = []; mv(f2, 'ALA', 0, 4, 29); ball(f2, 4.5, 29.5); arrow(f2, 4.5, 29.5, 10, 18);
+  const f2 = cl(f1); f2.name = 'Out to the ala'; f2.arrows = []; mv(f2, 'WNG', 0, 4, 29); ball(f2, 4.5, 29.5); arrow(f2, 4.5, 29.5, 10, 18);
   const f3 = cl(f2); f3.name = 'Into the pivot'; f3.arrows = []; mv(f3, 'PIV', 0, 10, 17); ball(f3, 10, 18); arrow(f3, 10, 18, 15, 9);
   [f1, f2, f3].forEach((f, i) => f.id = 'fr' + i);
   const b = S.create('board', T, { name: 'Play out v press', type: 'sketch', sharePlayers: false, frames: [f1, f2, f3] });

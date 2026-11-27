@@ -31,13 +31,13 @@ async def main():
         await A.evaluate("location.hash='#/team/new'"); await A.wait_for_timeout(500)
         await A.click('#tSp [data-sp="futsal"]'); await A.fill('#tN', 'Newcastle Futsal'); await A.click('#tGo'); await A.wait_for_timeout(800)
         ids = await A.evaluate("""import('./js/store.js').then(S => { const T = S.team().id; const mk = (n, m, ps) => S.create('player', T, { num: n, name: m, short: '', pos: ps, pos2: '', foot: '', notes: n === 9 ? 'PRIVATE NOTE never shared' : '', goals: [], obs: [] }).id;
-          return { gk: mk(1, 'Ali', 'GK'), fix: mk(4, 'Ben', 'FIX'), ala: mk(7, 'Cal', 'ALA'), joe: mk(9, 'Joe', 'PIV'), ala2: mk(11, 'Eli', 'ALA'), T }; })""")
+          return { gk: mk(1, 'Ali', 'GK'), fix: mk(4, 'Ben', 'FIX'), ala: mk(7, 'Cal', 'WNG'), joe: mk(9, 'Joe', 'PIV'), ala2: mk(11, 'Eli', 'WNG'), T }; })""")
         # a routine copied from the library (the pivot is named in the source), a pivot board, an ala board, an untagged board
         await A.evaluate("location.hash='#/setpieces'"); await A.wait_for_timeout(400)
         await A.click('[data-act="copy"][data-arg="fz-ki-2"]'); await A.wait_for_timeout(700)
         await A.evaluate("""import('./js/store.js').then(async S => { const B = await import('./js/views/board.js'); const T = S.team().id;
           const mk = (name, pos) => S.create('board', T, { name, type: 'shape', pos, sharePlayers: true, frames: [B.newBoardFrame(T, S.team().formation, '')] });
-          mk('Pivot: play to feet', 'PIV'); mk('Ala: 1v1 wide', 'ALA'); mk('Everyone: our 3-1', ''); })""")
+          mk('Pivot: play to feet', 'PIV'); mk('Wing: 1v1 wide', 'WNG'); mk('Everyone: our 3-1', ''); })""")
         # ordinary teammate's job must not show on Joe's page
         await A.evaluate("location.hash='#/player/" + ids['joe'] + "'"); await A.wait_for_timeout(400)
         await A.click('[data-act="link"]'); await A.wait_for_timeout(300); await A.click('#shMake'); await A.wait_for_timeout(900)
@@ -51,7 +51,7 @@ async def main():
         check('pivot page shows the pivot role card', await C.locator('#roleCard').count() == 1 and 'PIVOT' in up and 'Retains possession under pressure' in t and 'Connects with team-mates in the attacking third' in t, t[:300])
         check('role card names the source with a link', await C.locator('#roleCard a[href="https://www.englandfutsal.com/player-resources"]').count() == 1)
         check('pivot page shows boards tagged for pivots', 'PIVOT: PLAY TO FEET' in up)
-        check('boards tagged for another position are not on the pivot page', 'ALA: 1V1 WIDE' not in up)
+        check('boards tagged for another position are not on the pivot page', 'WNG: 1V1 WIDE' not in up)
         check('untagged shared boards still show', 'EVERYONE: OUR 3-1' in up)
         check('their own set-piece job shows, on the routine and in the list', await C.locator('#setJobs').count() == 1 and 'Pivot: moves from the centre out to the wing' in t and 'Your job' in t.replace('YOUR JOB', 'Your job') or 'YOUR JOB' in up)
         check('another player\'s job (take the shot) is not shown as their job', 'Takes the shot if the pivot sets it up' not in await C.inner_text('#setJobs'))
@@ -62,7 +62,7 @@ async def main():
         await A.evaluate("location.hash='#/player/" + ids['ala'] + "'"); await A.wait_for_timeout(400)
         await A.click('[data-act="link"]'); await A.wait_for_timeout(300); await A.click('#shMake'); await A.wait_for_timeout(900)
         pa = await rec(A, ids['ala']); sa = json.dumps(srv.shares[pa['share']['token']]['data'])
-        check('ala snapshot: ala card, ala board, no pivot board', '"lab": "Ala (wing)"' in sa and 'Ala: 1v1 wide' in sa and 'Pivot: play to feet' not in sa)
+        check('ala snapshot: ala card, ala board, no pivot board', '"lab": "Wing"' in sa and 'Wing: 1v1 wide' in sa and 'Pivot: play to feet' not in sa)
         # the team's wording and the share switches
         await A.evaluate("""import('./js/roles.js').then(R => { const T = %s; R.saveRole(T, 'PIV', { attrs: ['Hold it up with our back to goal'] }); })""" % json.dumps(ids['T']))
         await A.evaluate("import('./js/views/sharing.js').then(m => m.refreshPlayers(%s))" % json.dumps(ids['T'])); await A.wait_for_timeout(900)

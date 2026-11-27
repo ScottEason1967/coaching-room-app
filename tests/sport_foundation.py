@@ -39,10 +39,10 @@ async def local_checks(b):
             await pg.evaluate("""async () => { const S = await import('./js/store.js'); const Q = await import('./js/views/squad.js'); const sp = await import('./js/sports/index.js');
               const T = S.team(); Q.parseSquad('1 Sam Keeper GK\\n4 Ali Shah Fixo\\n7 Joe Eason Pivot\\n10 Ben Lee Ala\\n11 Tom Roe Universal\\n12 Dan Fox', sp.pack(T)).forEach(r => S.create('player', T.id, { ...r, goals: [], obs: [] })); }""")
             pos = await pg.evaluate("import('./js/store.js').then(S => S.players(S.team().id).map(p => p.num + ':' + p.pos))")
-            check('a pasted futsal squad maps positions (Pivot, Fixo, Ala, Universal, GK)', pos == ['1:GK', '4:FIX', '7:PIV', '10:ALA', '11:UNI', '12:'], pos)
+            check('a pasted futsal squad maps positions (pasted Pivot, Fixo, Ala still import: Fix, Wing)', pos == ['1:GK', '4:FIX', '7:PIV', '10:WNG', '11:UNI', '12:'], pos)
             await go(pg, '#/home'); await go(pg, '#/squad')
             labels = await pg.locator('#squadList select').first.locator('option').all_inner_texts()
-            check('the position list shows futsal names', 'Pivot' in labels and 'Fixo' in labels and 'CB' not in labels, labels)
+            check('the position list shows futsal names', 'Pivot' in labels and 'Fix' in labels and 'CB' not in labels, labels)
             check('the squad summary groups by futsal position', 'Pivot' in await pg.inner_text('#squadSum') and 'Midfield' not in await pg.inner_text('#squadSum'))
             # Board
             bid = await pg.evaluate("""async () => { const S = await import('./js/store.js'); const B = await import('./js/views/board.js'); const T = S.team();

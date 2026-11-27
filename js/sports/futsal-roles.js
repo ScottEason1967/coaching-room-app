@@ -21,14 +21,14 @@ export const PILLARS = [
 export const ROLES = {
   GK: { lab: 'Goalkeeper', attrs: ['Quality distribution, short and long', 'Manages the game within and beyond the D', 'Consistently stops shots from close and long range'],
     principles: ['Exceptional communication to help defend transition moments', 'Understands what the team needs from restarts', 'Can act as an extra attacker from restarts and in open play'] },
-  FIX: { lab: 'Fixo', attrs: ['Controls the centre of the court and creates chances to play forward', 'Manages the tempo through communication and by influencing what team-mates do', 'Manages the opposing pivot through intelligent positioning, and commands the cover and balance of team-mates'],
+  FIX: { lab: 'Fix', attrs: ['Controls the centre of the court and creates chances to play forward', 'Manages the tempo through communication and by influencing what team-mates do', 'Manages the opposing pivot through intelligent positioning, and commands the cover and balance of team-mates'],
     principles: ['Connects with the pivot from many positions and situations', 'Strong understanding of how to create and add depth', 'Leads the organisation of the team for defensive set pieces'] },
-  ALA: { lab: 'Ala (wing)', attrs: ['1v1 excellence in attack (eliminating) and defence (denying forward play)', 'Understands weak-side and strong-side defending', 'Connects play by giving the right width and depth'],
+  WNG: { lab: 'Wing', attrs: ['1v1 excellence in attack (eliminating) and defence (denying forward play)', 'Understands weak-side and strong-side defending', 'Connects play by giving the right width and depth'],
     principles: ['Connects as a pair, horizontally and vertically', 'Adapts to defend a wide range of 2v2 situations', 'Knows when to hold position, attack vertically or show centrally as the far-side winger'] },
   PIV: { lab: 'Pivot', attrs: ['Retains possession under pressure', 'A constant threat through receiving, turning and shooting in the final third', 'Athleticism and understanding to press effectively at the first line'],
     principles: ['Movement and positioning to find passing lanes to receive', 'Defensive awareness to block, lock and engage their opponent', 'Connects with team-mates in the attacking third'] }
 };
-export const ROLE_ORDER = ['GK', 'FIX', 'ALA', 'PIV'];
+export const ROLE_ORDER = ['GK', 'FIX', 'WNG', 'PIV'];
 
 // Practices from the existing library that fit each role, by theme (our own matching, not a claim by the source).
-export const ROLE_THEMES = { GK: ['fgk'], FIX: ['fbuild', 'fspd'], ALA: ['fwidth', 'fmid'], PIV: ['fpivot', 'ffinish'] };
+export const ROLE_THEMES = { GK: ['fgk'], FIX: ['fbuild', 'fspd'], WNG: ['fwidth', 'fmid'], PIV: ['fpivot', 'ffinish'] };

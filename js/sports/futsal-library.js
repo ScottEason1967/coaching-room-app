@@ -359,7 +359,7 @@ export const DRILL_TEMPLATES = ([
     points: 'The pivot reads where space will open and moves into it to give a passing lane.\nUse the full width of the pitch against the press.\nBlock opponents to free a team-mate and open a passing lane.',
     prog: '', reg: '',
     src: src('pons', 'https://www.fifatrainingcentre.com/en/practice/futsal/block-2/playing-out-from-the-back-under-pressure.php'),
-    items: () => [...hline(20), gkTop(), gkBot(), P('att', 10, 31, 'FIX'), P('att', 3, 27, 'ALA'), P('att', 17, 27, 'ALA'), P('def', 10, 27), P('def', 5, 29), P('def', 15, 29), P('att', 10, 10, 'PIV'), P('def', 10, 12), ball(10, 37.3)]
+    items: () => [...hline(20), gkTop(), gkBot(), P('att', 10, 31, 'FIX'), P('att', 3, 27, 'WNG'), P('att', 17, 27, 'WNG'), P('def', 10, 27), P('def', 5, 29), P('def', 15, 29), P('att', 10, 10, 'PIV'), P('def', 10, 12), ball(10, 37.3)]
   },
   {
     id: 'fz-pivot-press', name: 'Using the pivot to beat the press', themes: ['fpivot', 'fbuild'], pops: ['pen', 'sup'],
@@ -665,7 +665,7 @@ export const SET_PIECE_TRAINING = { att: ['fz-sp-quick', 'fz-sp-corner', 'fz-sp-
 export const LAWS = 'https://the-aiff.com/media/uploads/2025/09/Futsal-Laws-of-the-Game-2025-2026_EN.pdf';   // FIFA Futsal Laws 2025-26
 export const MATCH_FIELDS = {
   whatIf: { lab: 'What if…', tab: 'plan', ph: 'Score early, concede early, a player sent off, five fouls before half-time, leading or chasing with five minutes to go: what changes?' },
-  units: { lab: 'Role jobs', tab: 'plan', ph: 'Goalkeeper, fixo, alas, pivot: one or two jobs each against this opponent' },
+  units: { lab: 'Role jobs', tab: 'plan', ph: 'Goalkeeper, fix, wings, pivot: one or two jobs each against this opponent' },
   targets: { lab: 'Team targets', tab: 'day', ph: 'In possession, out of possession, and one mental or physical target. Check them at half-time.' },
   timeline: { lab: 'Match day timeline', tab: 'day', ph: 'Arrival, changing room, warm-up, final words, kick-off' },
   staffRoles: { lab: 'Staff roles', tab: 'day', ph: 'Who watches what, who counts fouls and keeps time, who runs the substitutions' },

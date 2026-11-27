@@ -11,7 +11,7 @@ import { pack } from '../sports/index.js';
 const posList = P => P.positions;
 export const posOptions = (cur, P = pack()) => `<option value="" ${cur ? '' : 'selected'}>Position…</option>` + posList(P).concat(cur && !posList(P).includes(cur) ? [cur] : []).map(x => `<option value="${esc(x)}" ${x === cur ? 'selected' : ''}>${esc((P.posLabel || {})[x] || x)}</option>`).join('');
 const toPos = (x, P = pack()) => { const u = String(x || '').toUpperCase(); return posList(P).includes(u) ? u : (P.posMap[u] || ''); };
-const posRe = P => P.posRe || [...posList(P), ...Object.keys(P.posMap)].sort((a, b) => b.length - a.length).join('|');
+const posRe = P => P.posRe || [...posList(P), ...Object.keys(P.posMap)].sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 
 export default function squad(el, params, ctx) {
   const t = S.team(); const T = t.id; const PK = pack(t);

@@ -51,26 +51,26 @@ function halfPitch() {
 
 // Systems in board coordinates [role, x, y], our goal at the bottom. Starter shapes: move them.
 const SYSTEMS = {
-  '3-1': [['GK', 10, 38.4], ['FIX', 10, 31], ['ALA', 16.5, 25.5], ['ALA', 3.5, 25.5], ['PIV', 10, 15]],
+  '3-1': [['GK', 10, 38.4], ['FIX', 10, 31], ['WNG', 16.5, 25.5], ['WNG', 3.5, 25.5], ['PIV', 10, 15]],
   '4-0': [['GK', 10, 38.4], ['UNI', 2.8, 25], ['UNI', 7.6, 28.5], ['UNI', 12.4, 28.5], ['UNI', 17.2, 25]],
-  '2-2': [['GK', 10, 38.4], ['FIX', 6, 30], ['FIX', 14, 30], ['ALA', 6, 19], ['PIV', 14, 19]],
-  '1-2-1': [['GK', 10, 38.4], ['FIX', 10, 31], ['ALA', 15.5, 25], ['ALA', 4.5, 25], ['PIV', 10, 18]],
+  '2-2': [['GK', 10, 38.4], ['FIX', 6, 30], ['FIX', 14, 30], ['WNG', 6, 19], ['PIV', 14, 19]],
+  '1-2-1': [['GK', 10, 38.4], ['FIX', 10, 31], ['WNG', 15.5, 25], ['WNG', 4.5, 25], ['PIV', 10, 18]],
   // Power play: the keeper plays out as a fifth outfield player and our goal is empty. Starter shapes, move anyone.
-  '5 v 4 (power play)': [['GK', 10, 23.5], ['FIX', 10, 16.5], ['ALA', 3.5, 14.5], ['ALA', 16.5, 14.5], ['PIV', 10, 6.5]],
-  '4 v 5 (defend)': [['GK', 10, 38.4], ['FIX', 10, 33], ['ALA', 5.5, 28.5], ['ALA', 14.5, 28.5], ['PIV', 10, 25]]
+  '5 v 4 (power play)': [['GK', 10, 23.5], ['FIX', 10, 16.5], ['WNG', 3.5, 14.5], ['WNG', 16.5, 14.5], ['PIV', 10, 6.5]],
+  '4 v 5 (defend)': [['GK', 10, 38.4], ['FIX', 10, 33], ['WNG', 5.5, 28.5], ['WNG', 14.5, 28.5], ['PIV', 10, 25]]
 };
 const BASE_SYSTEMS = ['3-1', '4-0', '2-2', '1-2-1'];
 const OPP_SHAPES = {
-  'Diamond (1-2-1)': [['GK', 10, 38.4], ['FIX', 10, 30], ['ALA', 15.5, 25], ['ALA', 4.5, 25], ['PIV', 10, 19]],
-  'Box (2-2)': [['GK', 10, 38.4], ['FIX', 6.5, 29], ['FIX', 13.5, 29], ['ALA', 6.5, 21], ['PIV', 13.5, 21]],
+  'Diamond (1-2-1)': [['GK', 10, 38.4], ['FIX', 10, 30], ['WNG', 15.5, 25], ['WNG', 4.5, 25], ['PIV', 10, 19]],
+  'Box (2-2)': [['GK', 10, 38.4], ['FIX', 6.5, 29], ['FIX', 13.5, 29], ['WNG', 6.5, 21], ['PIV', 13.5, 21]],
   '3-1': SYSTEMS['3-1'],
   '4-0': SYSTEMS['4-0'],
   // Their shapes are drawn from their own goal (bottom), as ours are, and turned round on the board.
   // Press shapes put them up the pitch, in our half. Starter shapes: move anyone.
-  'Full-pitch press': [['GK', 10, 36.5], ['FIX', 10, 17], ['ALA', 4.5, 11.5], ['ALA', 15.5, 11.5], ['PIV', 10, 6.5]],
-  'Half-pitch press': [['GK', 10, 38.4], ['FIX', 10, 26], ['ALA', 4.5, 21], ['ALA', 15.5, 21], ['PIV', 10, 17]],
+  'Full-pitch press': [['GK', 10, 36.5], ['FIX', 10, 17], ['WNG', 4.5, 11.5], ['WNG', 15.5, 11.5], ['PIV', 10, 6.5]],
+  'Half-pitch press': [['GK', 10, 38.4], ['FIX', 10, 26], ['WNG', 4.5, 21], ['WNG', 15.5, 21], ['PIV', 10, 17]],
   'Low block (4-0)': [['GK', 10, 38.4], ['UNI', 3, 31], ['UNI', 7.7, 32.5], ['UNI', 12.3, 32.5], ['UNI', 17, 31]],
-  'Flying keeper (4 v 5)': [['GK', 10, 21.5], ['FIX', 5, 16], ['ALA', 15, 16], ['ALA', 3, 9], ['PIV', 12.5, 7]]
+  'Flying keeper (4 v 5)': [['GK', 10, 21.5], ['FIX', 5, 16], ['WNG', 15, 16], ['WNG', 3, 9], ['PIV', 12.5, 7]]
 };
 
 const AREAS = {
@@ -78,12 +78,12 @@ const AREAS = {
   half: ['Half pitch', 20, 20], full: ['Full pitch', 20, 40], custom: ['Custom', 10, 10]
 };
 
-const POSITIONS = ['GK', 'FIX', 'ALA', 'PIV', 'UNI'];
-const POS_LABEL = { GK: 'Goalkeeper', FIX: 'Fixo', ALA: 'Ala', PIV: 'Pivot', UNI: 'Universal' };
-const POS_MAP = { KEEPER: 'GK', GOALKEEPER: 'GK', FIXO: 'FIX', DEF: 'FIX', DEFENDER: 'FIX', WING: 'ALA', WINGER: 'ALA', PIVOT: 'PIV', PIVO: 'PIV', PIVÔ: 'PIV', UNIVERSAL: 'UNI' };
-const UNIT = { GK: 'gk', FIX: 'fix', ALA: 'ala', PIV: 'piv', UNI: 'uni' };
-const UNITS = [['gk', 'GK'], ['fix', 'Fixo'], ['ala', 'Ala'], ['piv', 'Pivot'], ['uni', 'Universal']];
-const SIMILAR = { GK: ['GK'], FIX: ['FIX', 'UNI'], ALA: ['ALA', 'UNI'], PIV: ['PIV', 'UNI'], UNI: ['UNI', 'ALA', 'FIX', 'PIV'] };
+const POSITIONS = ['GK', 'FIX', 'WNG', 'PIV', 'UNI'];
+const POS_LABEL = { GK: 'Goalkeeper', FIX: 'Fix', WNG: 'Wing', PIV: 'Pivot', UNI: 'Universal' };
+const POS_MAP = { KEEPER: 'GK', GOALKEEPER: 'GK', FIXO: 'FIX', FIX: 'FIX', ALA: 'WNG', ALAS: 'WNG', 'ALA (WING)': 'WNG', WINGS: 'WNG', DEF: 'FIX', DEFENDER: 'FIX', WING: 'WNG', WINGER: 'WNG', PIVOT: 'PIV', PIVO: 'PIV', PIVÔ: 'PIV', UNIVERSAL: 'UNI' };
+const UNIT = { GK: 'gk', FIX: 'fix', WNG: 'wng', PIV: 'piv', UNI: 'uni' };
+const UNITS = [['gk', 'GK'], ['fix', 'Fix'], ['wng', 'Wing'], ['piv', 'Pivot'], ['uni', 'Universal']];
+const SIMILAR = { GK: ['GK'], FIX: ['FIX', 'UNI'], WNG: ['WNG', 'UNI'], PIV: ['PIV', 'UNI'], UNI: ['UNI', 'WNG', 'FIX', 'PIV'] };
 
 // Starter principles for a new futsal game model: drafts for the coach to rewrite, each from a published source.
 const SRC = {
@@ -128,9 +128,9 @@ const STARTERS = [
 const STYLE = {
   build: [['play out from back', 'play out short from the keeper'], ['mixed', 'mixed'], ['direct', 'direct to the pivot']],
   press: [['high press', 'full-pitch press'], ['mid block', 'mid-block'], ['low block', 'low block (our own half)'], ['depends on opponent', 'depends on opponent']],
-  restdef: 'e.g. the fixo stays behind the ball'
+  restdef: 'e.g. the fix stays behind the ball'
 };
-const EXAMPLES = { title: 'e.g. Play out short from the keeper', trigger: 'e.g. Our keeper has it and their pivot presses our fixo', ifNot: 'e.g. Keeper finds the pivot and we push up behind', sub: 'e.g. Alas stay wide to stretch their press' };
+const EXAMPLES = { title: 'e.g. Play out short from the keeper', trigger: 'e.g. Our keeper has it and their pivot presses our fix', ifNot: 'e.g. Keeper finds the pivot and we push up behind', sub: 'e.g. Wings stay wide to stretch their press' };
 
 export default {
   id: 'futsal', name: 'Futsal', players: 5, keeper: 'GK',
@@ -155,7 +155,7 @@ export default {
     fly: true,
     dupRole: true,
     styles: {
-      high: { lab: 'Full-pitch press', says: 'Press the keeper and the fixo high, the others jump on the first pass', shape: 'Full-pitch press', D: 14, F: 31, tight: .8, leash: 7, press: () => true, second: true },
+      high: { lab: 'Full-pitch press', says: 'Press the keeper and the fix high, the others jump on the first pass', shape: 'Full-pitch press', D: 14, F: 31, tight: .8, leash: 7, press: () => true, second: true },
       mid: { lab: 'Mid-block', says: 'Wait around halfway, press when the ball comes forward or goes wide', shape: 'Half-pitch press', D: 7, F: 21, tight: .55, leash: 5, press: b => b.y < 24 || b.x < 4.5 || b.x > 15.5 },
       low: { lab: 'Low block', says: 'Four behind the ball, protect the area', shape: 'Low block (4-0)', D: 4, F: 14, tight: .45, leash: 4, press: b => b.y < 14 },
       man: { lab: 'Player-to-player', says: 'Each player follows an opponent all over the court', shape: 'Box (2-2)', D: 9, F: 28, tight: .9, leash: 14, press: b => b.y < 28 },

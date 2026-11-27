@@ -95,7 +95,7 @@ export default function sessionView(el, [id], ctx) {
     </div>
 
     <div class="card stack tight">
-      <label class="field"><span>What I’m looking for tonight <span class="muted">(two or three things you could see or count)</span></span><textarea data-f="lookFor" style="min-height:56px" placeholder="${FZ ? 'e.g. The pivot is found within three passes of the keeper; the ala shows before the pass, not after; at least five first-time shots' : 'e.g. CBs split on the keeper’s first touch; the 6 shows before the pass, not after; at least five played-out attacks reach the halfway line'}"></textarea></label>
+      <label class="field"><span>What I’m looking for tonight <span class="muted">(two or three things you could see or count)</span></span><textarea data-f="lookFor" style="min-height:56px" placeholder="${FZ ? 'e.g. The pivot is found within three passes of the keeper; the wing shows before the pass, not after; at least five first-time shots' : 'e.g. CBs split on the keeper’s first touch; the 6 shows before the pass, not after; at least five played-out attacks reach the halfway line'}"></textarea></label>
     </div>
 
     <div class="gl">

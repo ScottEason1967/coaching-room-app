@@ -54,7 +54,7 @@ async def main():
         await go(pg, '#/match/mt-cls')
         # ---- futsal
         await go(pg, '#/team/new'); await pg.click('#tSp [data-sp="futsal"]'); await pg.fill('#tN', 'Newcastle Futsal'); await pg.click('#tGo'); await pg.wait_for_timeout(700)
-        await ev(pg, """import('./js/store.js').then(S => { const T = S.team().id; [['1','Ali','GK'],['4','Ben','FIX'],['7','Cal','ALA'],['9','Dev','PIV'],['11','Eli','ALA'],['12','Fin','ALA']].forEach(([n, m, ps]) => S.create('player', T, { num: +n, name: m, short: '', pos: ps, pos2: '', foot: '', notes: '', goals: [], obs: [] })); })""")
+        await ev(pg, """import('./js/store.js').then(S => { const T = S.team().id; [['1','Ali','GK'],['4','Ben','FIX'],['7','Cal','WNG'],['9','Dev','PIV'],['11','Eli','WNG'],['12','Fin','WNG']].forEach(([n, m, ps]) => S.create('player', T, { num: +n, name: m, short: '', pos: ps, pos2: '', foot: '', notes: '', goals: [], obs: [] })); })""")
         await go(pg, '#/teamhome'); t = await text(pg)
         check('Team page has a Set pieces card', await pg.locator('#tSetPieces').count() == 1)
         await go(pg, '#/setpieces'); t = await text(pg)

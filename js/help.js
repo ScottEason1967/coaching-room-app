@@ -98,7 +98,7 @@ const principle = () => ({
     st('**Status.** It starts as **Draft**. When you are happy with it in your own words, tap **Agreed**. That needs a title, and it saves version 1.', '[data-act="status"][data-arg="agreed"]'),
     st('**Principle**: the title. Short enough that a player can remember it.', 'title'),
     st('**Why**: what it means and why you do it.', 'why'),
-    st(`**When**: the trigger or cue that tells players it is on. For example, ${FZ() ? '“our keeper has it and their pivot presses our fixo”' : '“keeper has it in their hands and their front two are split”'}.`, 'trigger'),
+    st(`**When**: the trigger or cue that tells players it is on. For example, ${FZ() ? '“our keeper has it and their pivot presses our fix”' : '“keeper has it in their hands and their front two are split”'}.`, 'trigger'),
     st('**If it’s not on**: what you do instead. A principle with no answer to “and if not?” is a hope.', 'ifNot'),
     st('**Principles of play** are the course words (penetration, support, width, delay, cover and so on). Tap the ones this principle expresses. Drills and sessions are then read in the same language.', '[data-act="pop"]'),
     st('**Picture**: pick a board that shows it, then tap **Open the board**. A principle with no picture gets a question in the Model check.', 'boardId'),
@@ -597,7 +597,7 @@ const roles = params => {
   const uni = (params || [])[0] === 'UNI';
   return FZ() ? {
     title: 'Role cards',
-    purpose: 'One card for each futsal position (goalkeeper, fixo, ala, pivot), based on the England Football Pride DNA player resources: the attributes, the principles each position works on, and the practices that train it.',
+    purpose: 'One card for each futsal position (goalkeeper, fix, wing, pivot), based on the England Football Pride DNA player resources: the attributes, the principles each position works on, and the practices that train it.',
     loop: `Role cards feed the player pages and the set pieces: ${LOOP}.`,
     steps: [
       st('**The chips** along the top switch position. **Universal** is a player who has no role of their own and is held to the four pillars.', '#roleChips'),

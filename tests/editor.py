@@ -325,8 +325,8 @@ async def run_testit(b, sport, phone):
 async def run_player_bar(b, sport):
     tag = f'{sport} phone'; g = GEOM[sport]
     ctx, pg = await boot(b, sport, True)
-    if sport == 'futsal':   # a new futsal team has no squad yet: give it seven players (GK, fixo, two alas, pivot and two on the bench)
-        await pg.evaluate("""() => import('./js/store.js').then(S => { const T = S.team().id; [['GK', 1], ['Fixo', 2], ['Ala', 3], ['Ala', 4], ['Pivot', 5], ['Ala', 6], ['Fixo', 7]].forEach(([pos, n]) => S.create('player', T, { num: n, name: 'P' + n, short: '', pos, pos2: '', foot: '', notes: '', goals: [], obs: [] })); })""")
+    if sport == 'futsal':   # a new futsal team has no squad yet: give it seven players (GK, fix, two wings, pivot and two on the bench)
+        await pg.evaluate("""() => import('./js/store.js').then(S => { const T = S.team().id; [['GK', 1], ['Fix', 2], ['Wing', 3], ['Wing', 4], ['Pivot', 5], ['Wing', 6], ['Fix', 7]].forEach(([pos, n]) => S.create('player', T, { num: n, name: 'P' + n, short: '', pos, pos2: '', foot: '', notes: '', goals: [], obs: [] })); })""")
     bid = await make_board(pg, sport)
     # a second frame so we can see a swap applies to every frame
     await pg.evaluate("""(id) => import('./js/store.js').then(S => { const b = S.get(id); b.frames.push(JSON.parse(JSON.stringify(b.frames[0]))); b.frames[1].id = 'f2'; S.put(b); })""", bid)
@@ -401,7 +401,7 @@ def best_possible(info):
 async def run_crowd(b, sport):
     tag = f'{sport} phone'; g = GEOM[sport]
     ctx, pg = await boot(b, sport, True); bid = await make_board(pg, sport); await open_board(pg, bid)
-    # the real case: the player low on the left with the fixo and others near (futsal screenshot 1)
+    # the real case: the player low on the left with the fix and others near (futsal screenshot 1)
     await tap(pg, *g['P1']); info = await pg.evaluate(PROBE)
     free = best_possible(info); n = under(info['bar'], info['pts'])
     check(f'{tag}: crowded board: no other player or ball is under the bar when a free spot exists', not (free == 0 and n > 0), (free, n, info['bar']))

@@ -78,7 +78,7 @@ function readFrame(f, players) {
     const role = p.pos || i.role || (i.kind === 'gk' ? 'GK' : '');
     return { id: i.id, x: i.x, y: i.y, role, gk: (role === 'GK' || i.kind === 'gk') && i.y > L - cur.ourKeeperZone, num: p.num != null && p.num !== '' ? String(p.num) : (i.label || role || '?'), hasNum: p.num != null && p.num !== '', name: p.short || p.name || '' };
   });
-  // Futsal has two alas and sometimes two of another role: with no shirt numbers, tell them apart by side.
+  // Futsal has two wings and sometimes two of another role: with no shirt numbers, tell them apart by side.
   if (cur.dupRole) {
     const g = new Map(); us.forEach(p => { if (!p.hasNum) { if (!g.has(p.num)) g.set(p.num, []); g.get(p.num).push(p); } });
     g.forEach((ps, k) => { if (ps.length > 1) ps.slice().sort((a, b) => a.x - b.x).forEach((p, i) => { p.num = ps.length === 2 ? (i ? 'Right ' : 'Left ') + k : k + ' ' + (i + 1); }); });

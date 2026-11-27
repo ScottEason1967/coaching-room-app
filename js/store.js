@@ -88,6 +88,7 @@ export function load({ example = true } = {}) {
   if (!db.meta.seeded) { if (example) seed(); db.meta.seeded = true; persist(); }
   db.base ||= {}; for (const id in db.recs) if (!db.base[id]) db.base[id] = clone(db.recs[id]);
   repairIds();
+  migrateWng();
   tidySeed();
   if (!db.meta.activeTeam || !get(db.meta.activeTeam)) db.meta.activeTeam = (teams()[0] || {}).id || null;
 }
@@ -178,6 +179,50 @@ function repairIds() {
     if (r.id !== key) { db.recs[key] = { ...r, id: key }; db.dirty[key] = 1; changed = true; }
   }
   for (const key of Object.keys(db.dirty)) if (!db.recs[key]) { delete db.dirty[key]; changed = true; }
+  if (changed) persist();
+  return changed;
+}
+// Futsal wings were coded ALA (and labelled Ala, Fixo for the fix). England Futsal says Wing and Fix, so the code is WNG.
+// Runs on every load but only touches records that still hold the old code, so it writes once and then nothing.
+// It rewrites exact 'ALA' values (player pos and pos2, item role and label, board pos), object keys (set-piece jobs),
+// the start of a job's text ("ALA: ..."), and the role card record id rl-<team>-ALA.
+const OLD = 'ALA', NEW = 'WNG';
+function wngWalk(v, key) {
+  if (typeof v === 'string') {
+    if (v === OLD) return [NEW, true];
+    if (key === 'spJobs_text' && /^ALA\b/.test(v)) return [NEW + v.slice(3), true];
+    return [v, false];
+  }
+  if (Array.isArray(v)) { let ch = false; const o = v.map(x => { const [n, c] = wngWalk(x, key); if (c) ch = true; return n; }); return [ch ? o : v, ch]; }
+  if (v && typeof v === 'object') {
+    let ch = false; const o = {};
+    for (const k of Object.keys(v)) {
+      const nk = k === OLD ? NEW : k; if (nk !== k) ch = true;
+      const [n, c] = wngWalk(v[k], k === 'spJobs' ? 'spJobs_obj' : key === 'spJobs_obj' ? 'spJobs_text' : k);
+      if (c) ch = true; if (nk in o && nk !== k) continue; o[nk] = n;
+    }
+    return [ch ? o : v, ch];
+  }
+  return [v, false];
+}
+function migrateWng() {
+  let changed = false;
+  for (const id of Object.keys(db.recs)) {
+    const r = db.recs[id]; if (!r || typeof r !== 'object' || r.del) continue;
+    const roleCard = r.kind === 'role' && (id.endsWith('-' + OLD) || r.pos === OLD);
+    const [n, c] = wngWalk(r, '');
+    if (!c && !roleCard) continue;
+    changed = true;
+    const rec = { ...n };
+    // put() stamps the changed fields so the change syncs; a viewer cannot edit, so for them it is in memory only.
+    const store = x => canEdit(x) ? put(x, { quiet: true }) : (db.recs[x.id] = x);
+    if (roleCard) {
+      const nid = id.replace(/-ALA$/, '-' + NEW);
+      if (nid !== id && !db.recs[nid]) { rec.id = nid; delete rec._f; store(rec); }
+      store({ ...r, del: true }); continue;
+    }
+    store(rec);
+  }
   if (changed) persist();
   return changed;
 }
