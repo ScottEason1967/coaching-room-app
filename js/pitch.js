@@ -36,7 +36,8 @@ export const ARROWS = {
   pass: { c: '#FFFFFF', d: '1.2 .8', w: .45, lab: 'Pass' },
   run: { c: '#FFD23F', d: '', w: .5, lab: 'Run' },
   dribble: { c: '#FF9F43', d: '.3 .5', w: .55, lab: 'Dribble' },
-  press: { c: '#FF5C5C', d: '', w: .5, lab: 'Press' }
+  press: { c: '#FF5C5C', d: '', w: .5, lab: 'Press' },
+  shot: { c: '#E11D48', d: '', w: .8, lab: 'Shoot' }   // drawn red, solid and thick; following it moves the ball to its end
 };
 // Marker ids are prefixed per SVG so hidden or printed copies never clash.
 let pfxN = 0; export const newPfx = () => 'm' + (++pfxN).toString(36) + Math.random().toString(36).slice(2, 5);
@@ -173,6 +174,8 @@ export class Canvas {
     const sp = this.o.sport ? this.o.sport() : null;
     let h = arrowDefs(this.pf, sp) + `<g id="cg" transform="${rot}"><g>${this.o.bg()}</g><g>`;
     (m.arrows || []).forEach(a => h += arrowSvg(a, sc, this.sel === a.id, this.pf, sp));
+    // Faint rings: where players and the ball were on the frame before (drawn only on the real frame, never mid-play, never in pictures).
+    if (!over && this.o.ghosts) (this.o.ghosts() || []).forEach(g => { const r = (g.ball ? .8 : 1.25) * sc; h += `<g class="ghost" pointer-events="none"><circle cx="${g.x}" cy="${g.y}" r="${r}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="${.2 * sc}"/><circle cx="${g.x}" cy="${g.y}" r="${r}" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="${.12 * sc}" stroke-dasharray="${.35 * sc} ${.25 * sc}"/></g>`; });
     if (this.drawing) h += arrowSvg(this.drawing, sc, false, this.pf, sp);
     h += '</g><g>';
     (m.items || []).forEach(it => {
@@ -218,7 +221,7 @@ export class Canvas {
     if (this.mode.startsWith('arrow:')) { this.drawing = { id: uid(), style: this.mode.slice(6), x1: +pt.x.toFixed(2), y1: +pt.y.toFixed(2), x2: pt.x, y2: pt.y }; return; }
     if (t) {
       this.sel = t.dataset.id; this.selT = t.dataset.t;
-      if (this.selT === 'i') { const it = this.m.items.find(i => i.id === this.sel); if (it) this.drag = { id: it.id, dx: pt.x - it.x, dy: pt.y - it.y, moved: false }; }
+      if (this.selT === 'i') { const it = this.m.items.find(i => i.id === this.sel); if (it && !(this.o.pinned && this.o.pinned(it.id))) this.drag = { id: it.id, dx: pt.x - it.x, dy: pt.y - it.y, moved: false }; }
       this.render(); this.o.onSelect && this.o.onSelect();
     } else if (this.sel) { this.sel = null; this.selT = null; this.render(); this.o.onSelect && this.o.onSelect(); }
   }
@@ -228,14 +231,14 @@ export class Canvas {
     const pt = this.pt(e);
     if (this.drag) {
       const it = this.m.items.find(i => i.id === this.drag.id); if (!it) return; const W = this.o.size();
-      it.x = +this.clamp(pt.x - this.drag.dx, -2, W[0] + 2).toFixed(2); it.y = +this.clamp(pt.y - this.drag.dy, -2, W[1] + 2).toFixed(2); this.drag.moved = true;
+      it.x = +this.clamp(pt.x - this.drag.dx, -2, W[0] + 2).toFixed(2); it.y = +this.clamp(pt.y - this.drag.dy, -2, W[1] + 2).toFixed(2); if (!this.drag.moved && this.o.dragging) this.o.dragging(true); this.drag.moved = true;
       const g = this.svg.querySelector(`[data-id="${it.id}"]`); if (g) g.setAttribute('transform', this.itemTransform(it));
-    } else { this.drawing.x2 = +pt.x.toFixed(2); this.drawing.y2 = +pt.y.toFixed(2); this.render(); }
+    } else { if (!this.drawing.moved && this.o.dragging) this.o.dragging(true); this.drawing.moved = true; this.drawing.x2 = +pt.x.toFixed(2); this.drawing.y2 = +pt.y.toFixed(2); this.render(); }
   }
   up() {
-    if (this.drag) { if (this.drag.moved) this.o.changed(); this.drag = null; }
+    if (this.drag) { const mv = this.drag.moved; if (mv) this.o.changed(); this.drag = null; if (mv && this.o.dragging) this.o.dragging(false); }
     if (this.drawing) {
-      const a = this.drawing; this.drawing = null;
+      const a = this.drawing; this.drawing = null; delete a.moved; if (this.o.dragging) this.o.dragging(false);
       if (Math.hypot(a.x2 - a.x1, a.y2 - a.y1) > .8) { this.m.arrows.push(a); this.sel = a.id; this.selT = 'a'; this.o.changed(); }
       this.render(); this.o.onSelect && this.o.onSelect();
     }
@@ -256,7 +259,7 @@ export function svgToPng(svgEl, width = 1400, bg = '#16502F') {
   return new Promise((res, rej) => {
     try {
       const c0 = svgEl.cloneNode(true);
-      c0.querySelectorAll('[stroke="#00E5FF"]').forEach(n => n.remove());
+      c0.querySelectorAll('[stroke="#00E5FF"], .ghost').forEach(n => n.remove());
       const vb = svgEl.viewBox.baseVal; const H = Math.round(width * vb.height / vb.width);
       c0.setAttribute('width', width); c0.setAttribute('height', H); c0.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
       const img = new Image();

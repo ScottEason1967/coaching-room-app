@@ -1,6 +1,6 @@
 // Offline support. Online: always fetch the latest files (so updates appear
 // straight away) and keep a copy. Offline or slow: use the saved copy.
-const CACHE = 'coaching-room-v49';
+const CACHE = 'coaching-room-v51';
 const SHELL = [
   './',
   'css/app.css',
@@ -32,7 +32,7 @@ const SHELL = [
   'js/util.js',
   'js/view.js',
   'js/views/block.js',
-  'js/views/board.js',
+  'js/views/board.js','js/newboard.js',
   'js/views/test.js',
   'js/tester.js',
   'js/sports/index.js',

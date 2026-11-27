@@ -11,7 +11,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width': 390, 'height': 844}); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(U + '#/home'); pg.wait_for_timeout(900)
-    pg.click('#hSketch'); pg.wait_for_timeout(500)
+    pg.goto(U + '#/teamhome'); pg.wait_for_timeout(500); pg.click('#tSketch'); pg.wait_for_timeout(500)  # Home no longer has a Sketch row; the Team tab does
     check('Sketch offers Tactics and Drill', pg.query_selector('#newSketch') is not None and pg.query_selector('#newDrillSketch') is not None)
     # tactics sketch -> set piece
     pg.click('#newSketch'); pg.wait_for_timeout(700)

@@ -1,6 +1,9 @@
 // Home: what's next, then big tiles for the week (Training > Match > Analysis) and the team.
 import * as S from '../store.js';
-import { esc, icon, fmtD, today, actions, sheet, closeSheet, badgeSrc } from '../util.js';
+import { esc, icon, fmtD, fmtAgo, today, actions, sheet, closeSheet, badgeSrc } from '../util.js';
+import { frameSvg } from '../pitch.js';
+import { pack, sportId } from '../sports/index.js';
+import { newSketch, startFrom, canCreate } from '../newboard.js';
 import { matchChallenges, openCount } from '../challenges.js';
 import { startReview } from './review.js';
 import { newMatch } from './match.js';
@@ -49,7 +52,16 @@ export default function home(el, params, ctx) {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const md = nm && nm.date ? daysTo(nm.date) : null;
 
-  const band = (sec, href, id, title, sub, big, small) => `<a class="bandtile ${sec}" href="${href}" id="${id}"><span class="grow"><span class="t">${title}</span><span class="s">${sub}</span></span><span class="k"><b>${big}</b><small>${small}</small></span></a>`;
+  // The board comes first: the last board edited, drawn big, then four ways to start and the next three boards.
+  const P = pack(t); const FZ = sportId(t) === 'futsal'; const canMake = canCreate(T); const pm = S.playerMap(T);
+  const boards = S.boards(T).slice().sort((a, b) => (b.upd || '').localeCompare(a.upd || ''));
+  const last = boards[0]; const recent = boards.slice(1, 4);
+  const tiles = [['blank', 'Blank pitch', FZ ? 'Full or half pitch' : 'Full, half or third'], ['shape', 'Our shape', FZ ? '3-1, 4-0, 2-2' : '4-3-3 and others'], ['setpiece', 'Set piece', FZ ? 'Kick-in, corner, free kick' : 'Corner, free kick, throw-in'], FZ ? ['power', 'Power play', '5 v 4 with the keeper'] : ['against', 'Against their shape', 'Pick their formation']];
+  const hero = last ? `<section class="hero" id="hero" aria-label="Your last board"><a class="heropic" href="#/board/${last.id}" aria-label="Open ${esc(last.name)}">${frameSvg(last.frames[0] || { items: [], arrows: [] }, pm, { sport: t, orient: 'h', style: 'width:100%;height:auto;display:block' })}</a>
+      <div class="herobody"><div class="h2" id="heroName">${esc(last.name)}</div><div class="tiny muted">${last.frames.length} frame${last.frames.length === 1 ? '' : 's'} · edited ${fmtAgo(last.upd)}${last.type === 'setpiece' ? ' · set piece' : last.type === 'sketch' ? ' · sketch' : ''}</div>
+      <div class="row" style="gap:8px"><a class="btn pri" id="heroOpen" href="#/board/${last.id}">Open</a>${canMake ? '<button type="button" class="btn" id="heroNew" data-act="newSketch">+ New sketch</button>' : ''}</div></div></section>`
+    : `<section class="hero empty" id="hero" aria-label="No boards yet"><div class="heropic" style="opacity:.6">${frameSvg({ items: [], arrows: [] }, pm, { sport: t, orient: 'h', style: 'width:100%;height:auto;display:block' })}</div>
+      <div class="herobody"><div class="h2">No boards yet</div><div class="tiny muted">A blank pitch is waiting.</div>${canMake ? '<div class="row"><button type="button" class="btn pri" id="heroNew" data-act="newSketch">+ New sketch</button></div>' : ''}</div></section>`;
 
   el.innerHTML = `<div class="stack home" style="gap:10px">
     ${S.meta().startHereDone ? '' : `<div class="card row nowrap" id="startHereCard" style="gap:12px"><span class="grow small"><b>New here?</b> The start here guide sets the app up in five steps.</span><button class="btn sm pri" data-act="guide">Start here</button><button class="btn sm" data-act="guideHide">Hide</button></div>`}
@@ -58,26 +70,18 @@ export default function home(el, params, ctx) {
       <div class="small" style="padding:0 14px 8px;color:var(--lamp-text)">Close the loop before you plan anything new. Your next session is built from what you write here.</div>
       ${due.map(d => `<button class="gr" data-act="rev" data-arg="${d.rec.id}"><span class="lbl">${d.kind === 'match' ? 'v ' + esc(d.rec.opponent) : esc(d.rec.theme || 'Session')}<small>${d.kind === 'match' ? 'Match' : 'Session'} · ${fmtD(d.rec.date)}${d.started ? ' · started' : ''}</small></span><span class="btn sm lamp">${d.started ? 'Finish' : 'Start'}</span></button>`).join('')}</section>` : ''}
 
-    ${nm ? `<a class="nextcard" href="#/match/${nm.id}" id="nextMatch" aria-label="Next match: ${esc(t.name)} v ${esc(nm.opponent || 'opponent not set')}"><span class="scorebug"><span class="us">${badgeSrc(t) ? `<img class="sbb" src="${esc(badgeSrc(t))}" alt="">` : ''}<span class="ell">${esc(t.short || t.name.split(' ')[0])}</span></span><span class="vs">V</span><span class="them ${nm.opponent ? '' : 'unset'}">${esc(nm.opponent || 'Opponent?')}</span></span>
-        <span class="meta"><span>${nm.date ? fmtD(nm.date) : 'No date yet'}${nm.ko ? ' · ' + esc(nm.ko) : ''}${nm.venue ? ' · ' + esc(nm.venue) : ''}</span><span class="mono ${mOpen ? 'todo' : ''}">${mOpen ? mOpen + ' MUST-DO' : 'PLAN READY'}</span></span></a>`
-      : `<button type="button" class="nextcard" data-act="newMatch" id="nextMatch" aria-label="Next match"><span class="scorebug"><span class="us">${badgeSrc(t) ? `<img class="sbb" src="${esc(badgeSrc(t))}" alt="">` : ''}<span class="ell">${esc(t.short || t.name.split(' ')[0])}</span></span><span class="vs">V</span><span class="them unset">No fixture</span></span><span class="meta"><span>Add the next fixture</span><span class="chev">›</span></span></button>`}
-    <div class="gl"><a class="gr" href="${ns ? '#/session/' + ns.id : '#/training/sessions'}" id="nextSession" aria-label="Next session"><span class="lbl">${ns ? esc(ns.theme || 'No theme yet') : 'Next session not planned yet'}<small>${ns ? 'Next session · ' + fmtD(ns.date) + (ns.time ? ' · ' + esc(ns.time) : '') : 'Plan it from your block'}</small></span><span class="chev">›</span></a></div>
-
-    <div class="ghead">This week</div>
-    <section aria-label="Your week" class="bands">
-      ${band('training', '#/training', 'wTraining', 'Training', cb ? ((cb.weeksPlan || [])[wk - 1] ? 'This week: ' + esc(cb.weeksPlan[wk - 1]) : esc(cb.title || 'Untitled block')) : 'No block running', cb ? `${wk}/${cb.weeks}` : '–', cb ? 'Weeks' : 'No block')}
-      ${band('match', '#/matches', 'wMatch', 'Match', nm ? (nm.opponent ? 'v ' + esc(nm.opponent) : 'Opponent not set') : 'Nothing in the diary', md == null ? '–' : md === 0 ? 'Today' : md + 'd', md == null ? 'No date' : md === 0 ? 'Kick-off' : 'To go')}
-      ${band('analysis', '#/analysis', 'wAnalysis', 'Analysis', due.length ? 'Write it up while you remember' : (lc ? 'Next: ' + esc(lc.change) : 'Nothing waiting'), due.length, 'To do')}
-    </section>
+    ${hero}
+    ${canMake ? `<div class="ghead">Start a sketch from</div>
+    <section class="starts" aria-label="Start a sketch from">${tiles.map(([k, l, sub]) => `<button type="button" class="starttile" id="st-${k}" data-act="startFrom" data-arg="${k}"><b>${l}</b><small>${sub}</small></button>`).join('')}</section>` : ''}
+    ${recent.length ? `<div class="ghead">Recent boards</div><section class="recent" id="recentBoards" aria-label="Recent boards">${recent.map(b => `<a class="rb" href="#/board/${b.id}">${frameSvg(b.frames[0] || { items: [], arrows: [] }, pm, { sport: t, orient: 'h', style: 'width:100%;height:auto;border-radius:10px;display:block' })}<span class="rn">${esc(b.name)}</span><span class="tiny muted">${b.frames.length} frame${b.frames.length === 1 ? '' : 's'}</span></a>`).join('')}</section>` : ''}
     </div><div class="stack" style="gap:10px">
-    ${lc ? `<section aria-label="Carried forward" class="card row nowrap small" style="gap:12px;align-items:flex-start"><span style="flex:none;color:#B38F00">${icon('bulb', 'style="width:20px;height:20px"')}</span><span><b>Carried forward</b> from your analysis of ${fmtD(lc.date)}: “${esc(lc.change)}”<br><span class="muted">${acted ? `<a href="#/session/${acted.id}">Acted on in the session of ${fmtD(acted.date)}</a>. The next analysis will tell you whether it worked.` : 'Not acted on yet. Plan the next session from it.'}</span></span></section>` : ''}
-    <div class="ghead">The team</div>
-    <section aria-label="Your team" class="gl">
-      <a class="gr" href="#/model" id="hModel"><span class="lbl">Game model</span><span class="v"><span class="mono">${ps.length}${ps.length ? ' · ' + agreed + ' agreed' : ''}</span><span class="chev">›</span></span></a>
-      <a class="gr" href="#/squad" id="hSquad"><span class="lbl">Squad</span><span class="v"><span class="mono">${dummy ? dummy + ' to name' : pl.length}</span><span class="chev">›</span></span></a>
-      <a class="gr" href="#/staff" id="hStaff"><span class="lbl">Staff<small>Who coaches with you, and invites</small></span><span class="v">${S.members(T).length ? `<span class="mono">${S.members(T).length}</span>` : ''}<span class="chev">›</span></span></a>
-      <a class="gr" href="#/sketch" id="hSketch"><span class="lbl">Sketch<small>A blank board for ideas</small></span><span class="chev">›</span></a>
+    <div class="ghead">This week</div>
+    <section class="week2" aria-label="This week">
+      ${nm ? `<a class="wk" href="#/match/${nm.id}" id="nextMatch" aria-label="Next match: ${esc(t.name)} v ${esc(nm.opponent || 'opponent not set')}"><small>Next match</small><b>${nm.opponent ? esc(nm.opponent) : 'Opponent not set'}</b><span>${nm.date ? fmtD(nm.date) : 'No date yet'}${mOpen ? ' · ' + mOpen + ' must-do' : ''}</span></a>`
+        : `<button type="button" class="wk" data-act="newMatch" id="nextMatch" aria-label="Next match"><small>Next match</small><b>No fixture</b><span>Add the next fixture</span></button>`}
+      <a class="wk" href="${ns ? '#/session/' + ns.id : '#/training/sessions'}" id="nextSession" aria-label="Next session"><small>Next session</small><b>${ns ? esc(ns.theme || 'No theme yet') : 'Not planned yet'}</b><span>${ns ? fmtD(ns.date) + (ns.time ? ' · ' + esc(ns.time) : '') : 'Plan it from your block'}</span></a>
     </section>
+    ${lc ? `<section aria-label="Carried forward" class="card row nowrap small" style="gap:12px;align-items:flex-start"><span style="flex:none;color:#B38F00">${icon('bulb', 'style="width:20px;height:20px"')}</span><span><b>Carried forward</b> from your analysis of ${fmtD(lc.date)}: “${esc(lc.change)}”<br><span class="muted">${acted ? `<a href="#/session/${acted.id}">Acted on in the session of ${fmtD(acted.date)}</a>. The next analysis will tell you whether it worked.` : 'Not acted on yet. Plan the next session from it.'}</span></span></section>` : ''}
     ${!standalone && !S.meta().hideInstall ? `<div class="card row nowrap small muted" style="gap:12px"><span class="grow">Put it on your home screen: in Safari tap Share, then <b>Add to Home Screen</b>. On a laptop use the install icon in the address bar.</span><button class="btn sm" data-act="hideInstall">Hide</button></div>` : ''}
     </div></div>
   </div>`;
@@ -85,6 +89,8 @@ export default function home(el, params, ctx) {
   actions(el, {
     rev: id => { const d = due.find(x => x.rec.id === id); startReview(d.kind, d.rec); },
     newMatch: () => newMatch(),
+    newSketch: () => newSketch(T),
+    startFrom: k => startFrom(k, T),
     guide: () => openStartHere(),
     guideHide: () => { S.setMeta('startHereDone', true); ctx.refresh(); },
     hideInstall: () => { S.setMeta('hideInstall', true); ctx.refresh(); }

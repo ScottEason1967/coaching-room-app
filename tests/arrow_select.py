@@ -1,6 +1,7 @@
 # Scott, 27 Nov 2026: on a phone, tapping an arrow didn't select it. Most arrows start at a player, and the
 # player's large touch circle won every tap near the line. Now the nearest thing to the finger wins, arrows
-# included, and a Delete button in the tools removes whatever is selected (no scrolling to the panel below).
+# included, and Delete in the bar that opens beside the selection removes it (no scrolling to the panel below).
+# Editor redesign (27 Nov): the floating pitch Delete button is gone; the selection bar's Delete replaces it.
 # Also: Next frame moves players and the ball along the arrows drawn on the frame before (Scott's idea).
 import asyncio
 from playwright.async_api import async_playwright
@@ -37,9 +38,10 @@ async def main():
             await pg.mouse.click(pos[0], pos[1]); await pg.wait_for_timeout(300)
             h = await pg.evaluate("document.querySelector('#insp .h3') && document.querySelector('#insp .h3').textContent")
             check(f'{sport}: tapping the arrow line selects the arrow', h == 'Arrow', h)
-            dis = await pg.evaluate("document.querySelector('[data-railrm]').hidden")
-            check(f'{sport}: the Delete button shows on the pitch once something is selected', dis is False)
-            await pg.click('[data-railrm]'); await pg.wait_for_timeout(300)
+            dis = await pg.evaluate("(() => { const b = document.querySelector('#selbar [data-bar=del]'); return !!b && !document.querySelector('#selbar').hidden && b.getBoundingClientRect().height >= 44 })()")
+            check(f'{sport}: the selection bar (with Delete) shows beside the arrow once it is selected', dis is True)
+            check(f'{sport}: no Delete button floats on the pitch any more', await pg.locator('.pitchbin, [data-railrm]').count() == 0)
+            await pg.click('#selbar [data-bar=del]'); await pg.wait_for_timeout(300)
             n = await pg.evaluate(f"import('./js/store.js').then(S => [S.get('{bid}').frames[0].arrows.length, S.get('{bid}').frames[0].items.length])")
             check(f'{sport}: Delete removes the arrow and nothing else', n == [0, 2], n)
             # tapping right on the player still picks the player
@@ -65,7 +67,7 @@ async def main():
             arrows: [{ id: 'a1', style: 'run', x1: 4, y1: 30, x2: 4, y2: 20 }, { id: 'a2', style: 'pass', x1: 10, y1: 34, x2: 4, y2: 20 },
                      { id: 'a3', style: 'dribble', x1: 16, y1: 30, x2: 16, y2: 24 }, { id: 'a4', style: 'run', x1: 10, y1: 10, x2: 10, y2: 4, keep: true }] }] }).id)""")
         await pg.evaluate(f"location.hash='#/board/{bid}'"); await pg.wait_for_timeout(900)
-        await pg.click('[data-act=addFrame]'); await pg.wait_for_timeout(500)
+        await pg.click('[data-act=addFrame]'); await pg.wait_for_timeout(300); await pg.click('#nfMake'); await pg.wait_for_timeout(500)   # Next frame now opens a sheet; Make frame keeps 'follow the arrows' (on by default)
         f = await pg.evaluate(f"import('./js/store.js').then(S => {{ const f = S.get('{bid}').frames[1]; const o = {{}}; f.items.forEach(i => o[i.id] = [i.x, i.y]); return {{ o, a: f.arrows.map(a => a.id) }} }})")
         o = f['o']
         check('next frame: runner moved to the end of the run', o['r'] == [4, 20], o['r'])

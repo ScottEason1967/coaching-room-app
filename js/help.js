@@ -18,6 +18,7 @@ const st = (text, show, tab) => { const o = { text }; if (show) o.show = show; i
 const when = (cond, sel) => cond ? sel : undefined;
 const T = () => (S.team() || {}).id;
 const phone = () => matchMedia('(max-width:899px)').matches;
+const isFut = () => (S.team() || {}).sport === 'futsal';
 
 // The Coach's challenge, explained once and reused on every screen that has one.
 const chalStep = name => st(`**${name}** is the Coach’s challenge for this screen. ${phone() ? 'It is the yellow bar above the bottom menu: tap it to open it. ' : 'It is the yellow panel on the right. '}Questions with a red **!** are must-dos. They block nothing, but they are what the licence looks for. Questions with a **?** are things to think about: tap **Not this time** to set one aside (**Show … set aside** brings it back). Tap a question to jump to the box it is about.`, phone() ? '#dockBar' : '#chal');
@@ -32,15 +33,16 @@ const home = () => {
   const due = T() ? S.reviewsDue(T()).length : 0;
   return {
     title: 'Home',
-    purpose: 'Home shows what is next and gets you into each part of the app with one tap.',
-    loop: `Home is not a step in the loop. The three big tiles are the week: ${LOOP}.`,
+    purpose: 'Home puts your boards first: the last one you worked on, four ways to start a new one, and what is next this week.',
+    loop: `Home is not a step in the loop. **This week** shows the next match and session: ${LOOP}.`,
     steps: [
       st('If an **Analysis due** panel is at the top, a session or match has been played and its analysis is not finished. Tap **Start** (or **Finish**) first. ' + GATE, when(due, '[aria-label="Analysis due"]')),
-      st('**Next match** and **Next session** take you straight to the next thing in the diary. With nothing planned, they say so and take you to where you add one.', '#nextMatch'),
-      st('**Your week** is three tiles in the order the week runs: **Training** (blue), **Match** (green) and **Analysis** (orange). Each shows where you are, for example the block and week, or how many analyses are waiting. Every screen in each area keeps its colour.', '#wTraining'),
-      st('**Your team**: **Game model** (how you play), **Squad** (your players) and **Sketch** (a blank board for ideas and team talks).', '#hModel'),
+      st('The big picture is the last board you edited. Tap it or **Open** to carry on, or **+ New sketch** for a fresh one with your team in its usual shape.', '#hero'),
+      st('**Start a sketch from** gives four starting points: a blank pitch, your shape, a set piece, and ' + (isFut() ? 'a power play.' : 'a board against their shape.'), '#st-blank'),
+      st('**Recent boards** are the next three you edited. Tap one to open it.', when(S.boards(T()).length > 1, '#recentBoards')),
+      st('**This week**: **Next match** and **Next session** take you straight to the next thing in the diary. With nothing planned, they say so and take you to where you add one.', '#nextMatch'),
       st('**Start here guide** (top right) is the set-up list for your first week. Your profile picture opens your **Pathway**, **Logbook**, settings and cloud sync.', phone() ? '#meBtn' : '#guideBtn'),
-      st('The bar ' + (phone() ? 'along the bottom' : 'under the top bar on other screens') + ' takes you between **Home**, **Team**, **Training**, **Match** and **Analysis** from anywhere.', phone() ? '#bottomnav' : undefined)
+      st('The bar ' + (phone() ? 'along the bottom' : 'under the top bar on other screens') + ' takes you between **Home**, **Team**, **Training**, **Match** and **Analysis** from anywhere. ' + (phone() ? 'The round **+ Board** button in the middle starts a new sketch.' : '**+ Board** in the top bar starts a new sketch.'), phone() ? '#bottomnav' : undefined)
     ]
   };
 };
@@ -113,21 +115,24 @@ const board = params => ({
   purpose: 'Draw a shape or a move and play it through frame by frame. Each frame is one moment; the next frame is what happens next.',
   loop: `Boards support the whole loop: ${LOOP}. Attach them to a match plan or a principle so the picture travels with it.`,
   steps: [
-    st('**Open a board** from the list, or make a new one. The pitch shows frame 1. The small pictures under the pitch are the frames, in order. Tap one to go to it.', '#frames'),
-    st('**Move** is the tool that is on when you open a board. Drag a player to where you want them.', '[data-tool="select"]'),
-    st('**Pass**, **Run**, **Dribble** and **Press** each draw an arrow: pick the tool, then drag on the pitch from the start to the end. Tap an arrow afterwards to change its type or remove it. The tool stays on, so tap **Move** again when you have finished drawing.', '[data-tool="arrow:pass"]'),
-    st('To keep an arrow in the same place on the frames after this one, tap it and tick **Keep on the next frames**. It is copied onto the later frames and onto any frame you add, and stays on screen when you play the board through. **Frame** > **Keep all this frame’s arrows on the next frames** locks them all at once.'),
-    st('**Opponent**, **Ball**, **Label**, **Cone** and **Mannequin** put something on the pitch: pick the tool, then tap where it goes. Opponent, Ball and Label switch back to Move by themselves.', '[data-tool="add:opp"]'),
-    st('To show what happens next, tap **Next frame**. It copies the positions into a new frame without the arrows. Move the players to where they go next and draw the new arrows.', '[data-act="addFrame"]'),
+    st('**Open a board** from the list, or make a new one. The pitch shows frame 1. The numbers above the pitch are the frames, in order: tap one to go to it. **Undo**, **Redo** and **Play** are along the top.', '#fchips'),
+    st('The **toolbar** along the bottom has **Move**, **Pass**, **Run**, **Dribble**, **Press**, **Shoot** and **Add**. **Move** is on when you open a board: drag a player to where you want them.', '[data-tool="select"]'),
+    st('**Pass**, **Run**, **Dribble**, **Press** and **Shoot** each draw an arrow: pick the tool, then drag on the pitch from the start to the end. **Shoot** is red, solid and thick. The tool stays on, so tap **Move** again when you have finished drawing.', '[data-tool="arrow:shot"]'),
+    st('**Tap anything** and a small bar opens beside it, never on top of it. On a player it has **who they are** (tap to swap for another squad player; it changes every frame), **Details**, a **lock** (stops them being dragged until you unlock) and **Delete**. On an arrow it has the types (Pass, Run, Dribble, Shoot, Press), a **lock** and **Delete**. On the ball or kit it has **Delete**. The bar moves out of the way near an edge.', '#toolbar'),
+    st('To keep an arrow in the same place on the frames after this one, tap it and tap its **lock**. It is copied onto the later frames and onto any frame you add, and stays on screen when you play the board through. **Frame** > **Keep all this frame’s arrows on the next frames** locks them all at once.'),
+    st('**Add** opens a sheet: **Opponent**, **Ball**, **Keeper**, **Cone**, **Mannequin**, **Label**, and any squad player who is not on the pitch. Pick one, then tap the pitch where it goes. Opponent, Ball, Keeper, Label and players switch back to Move by themselves; for cones tap **Move** when you are done.', '#addB'),
+    st('To show what happens next, tap **Next frame**. You can drag players on the new frame, or draw arrows. The sheet has two switches: **Our players follow the arrows** (on: a run or dribble moves the player, a pass moves the ball, a shot moves the ball to the end of the arrow, into the goal if you drew it there) and **Opposition reacts** (off). **Make frame** builds it. **Blank copy** is a plain copy without the arrows, where nobody moves.', '#nextB'),
+    st('**Opposition reacts** moves their players one step, as a team playing the way you pick under **They play** would, given where your players and the ball are now. **It is an estimate**, worked out with the same rules as Test it: it needs their team on the board first, nobody moves further than a sharp side could in one frame, and it knows nothing about your opponent beyond the style you pick. Drag anyone to fix it.', '#nextB'),
+    st('**Faint rings** on a frame show where players and the ball were on the frame before. They only show for things that have moved, and they are not in the image, the print or the link.', '#pitch'),
     st('Each frame has a **Name**, a **Phase** and **Coaching notes for this moment** under the pitch. Write the notes for players: what they should see and do here.', '#fT'),
-    st('**Test it** runs the play against a defending side and shows where it breaks: passes they get to, free players nobody uses, where you are outnumbered, who is behind the ball if you lose it. Pick the opponent (your next match’s opposition file, or a style) and how sharp they are. Draw your passes with the **Pass** arrow so the test can check each one.', '#testB'),
+    st('**Test it** runs the play against a defending side and shows where it breaks: passes they get to, free players nobody uses, where you are outnumbered, who is behind the ball if you lose it. Pick the opponent (your next match’s opposition file, or a style) and how sharp they are. Draw your passes with the **Pass** arrow so the test can check each one. The whole pitch stays on screen; on a phone the findings are in a sheet you swipe or tap up.', '#testB'),
     st('**Play** runs the frames through one after another so you can see the move. You need at least two frames. On a phone the page moves so the whole pitch is in view while it plays.', '[data-act="play"]'),
     st('**Frame** opens a menu: duplicate this frame, move it earlier or later, clear its arrows, or delete it.', '[data-act="frameMenu"]'),
-    st('**Zoom** magnifies the pitch (arrow buttons appear so you can move around it). The button that says **Upright** or **Sideways** turns the pitch the other way. **Undo** takes back your last change.', '[data-act="zoom"]'),
-    st(`**Opposition** (the dropdown above the pitch): pick a shape and all ${FZ() ? 'five' : 'eleven'} opponents go on every frame, with their positions on them. Pick **None** to take them off every frame. If you have moved any of them, it asks first, so you don’t lose that by accident.`, '#oppSel'),
+    st('**Zoom** magnifies the pitch (arrow buttons appear so you can move around it). The button that says **Upright** or **Sideways** turns the pitch the other way. **Undo** and **Redo** step back and forward through everything you changed, including swaps, shapes and new frames.', '[data-act="zoom"]'),
+    st(`**Opposition** (the dropdown under the pitch): pick a shape and all ${FZ() ? 'five' : 'eleven'} opponents go on every frame, with their positions on them. Pick **None** to take them off every frame. If you have moved any of them, it asks first, so you don’t lose that by accident.`, '#oppSel'),
     st(`**Shapes**: one tap puts all ${FZ() ? 'five opponents on every frame in a shape (diamond, box, 3-1, 4-0, presses and the fly keeper)' : 'eleven opponents on every frame in a shape (4-4-2, 4-3-3, 5-3-2 and others)'}, with their positions shown on them if you want. **Take the opponents off** clears them from every frame. Underneath, one tap puts our team into a formation on this frame, keeping the same players on where it can. Arrows and the ball stay where they are.`, '[data-act="shape"]'),
-    st('**Tap a player** to open the inspector. You can **Swap for** another player from the squad (it changes every frame of the board), or **Take off the pitch**. Opponents and labels have a text box for their number or words.', '#insp'),
-    st('The **bench chips** under the inspector (“Not on the pitch · tap to bring on”) are squad players who are not in this frame. Tap one to put them on.', '#insp'),
+    st('The **inspector** under the pitch (beside it on a laptop) shows the same things as the bar, with more room: **Swap for** another player from the squad (it changes every frame of the board), **Take off the pitch**, and a text box for an opponent’s number or a label’s words. **Details** in the bar opens it too.', '#insp'),
+    st('The **bench chips** in the inspector (“Not on the pitch · tap to bring on”) and under **Add** are squad players who are not in this frame. From the inspector, tap one to put them on at once; from Add, pick one and tap where they go.', '#insp'),
     st('**Image** saves the pitch as a picture, **Print** prints every frame, and **Link** makes a private staff link (it needs cloud sync).', '[data-act="png"]'),
     ...((b => b && b.type === 'setpiece' ? [
       st('**Routine** (set-piece boards): the number, name, type, side, the **call** you shout, and the **taker**. These are what the Set pieces list and the bench sheet show. The taker is a squad player, or “Player N” if you have not picked one.', '#routine'),
@@ -534,6 +539,7 @@ const test = () => ({
   purpose: 'Your play against a defending side that moves frame by frame. It finds where the play breaks, measures why, and asks what you would change. It is a rules engine, not a guess: every finding is a distance, a time or a count on the pitch.',
   loop: `Use it while you plan, before the session: ${LOOP}. What it finds is something to coach, and your answers stay with the board.`,
   steps: [
+    st('**The whole pitch stays on screen.** On a phone the findings sit in a sheet at the bottom: **swipe up** or tap its handle to read them, swipe down to put it away. **Show me** puts it away for you so you can see the moment.', '#tHandle'),
     st('**The frames** run along the top. A red dot means a serious problem in that frame, a grey dot something worth a look. Tap a frame to see the opponent move into it. **Play** runs them all.', '#tFrames'),
     FZ()
       ? st('**Their players** are the red squares: four outfield and a keeper. With a full-pitch press their nearest player presses the ball from the side that cuts the pass back to the keeper, and a second screens the nearest short pass. In a mid-block or low block they hold their shape and shift across to the ball. Player-to-player has each of them follow one of yours. The flying keeper style plays their keeper out as a fifth outfield player, so their goal is empty. If you put opponents on the board yourself, those are where they start.', '#tPitchWrap')

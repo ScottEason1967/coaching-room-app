@@ -25,6 +25,7 @@ import { helpFor, openHelp } from './help.js';
 import { useLibrary } from './templates.js';
 import { useMatchLibrary } from './matchTemplates.js';
 import { sportId } from './sports/index.js';
+import { canCreate, newSketch } from './newboard.js';
 
 // sec: which area a screen belongs to. It sets the colour (Training blue, Match green, Analysis orange)
 // and which item in the main bar is lit.
@@ -102,7 +103,12 @@ function route(keepScroll) {
 
 function renderNav(on) {
   const nav = $('#bottomnav');
-  nav.innerHTML = NAV.map(([k, lab, ic, href]) => `<a href="${href}" class="${k} ${on === k ? 'on' : ''}" ${on === k ? 'aria-current="page"' : ''}>${icon(ic)}<span>${lab}</span></a>`).join('');
+  const mk = ([k, lab, ic, href]) => `<a href="${href}" class="${k} ${on === k ? 'on' : ''}" ${on === k ? 'aria-current="page"' : ''}>${icon(ic)}<span>${lab}</span></a>`;
+  // A round "+ Board" button sits in the middle of the bar, after Home and Team. Viewers cannot make boards, so no button.
+  const plus = canCreate((S.team() || {}).id) ? `<button type="button" class="navplus" id="navPlus" aria-label="New sketch"><span class="pl">${icon('plus')}</span><span>Board</span></button>` : '';
+  nav.innerHTML = NAV.slice(0, 2).map(mk).join('') + plus + NAV.slice(2).map(mk).join('');
+  nav.classList.toggle('noplus', !plus);
+  const pb = nav.querySelector('#navPlus'); if (pb) pb.onclick = () => newSketch(S.team().id);
   nav.classList.toggle('athome', on === 'home');
   document.body.dataset.sec = ROUTES[current.name].sec || '';
 }
@@ -120,9 +126,10 @@ const topNav = () => { const on = (ROUTES[current.name] || {}).nav; return `<nav
 const clubBand = () => !(ROUTES[current.name] || {}).sec;
 function renderTop() {
   const t = S.team(); const c = S.coach(); const tb = $('#topbar');
-  const guide = top.home ? `<button type="button" class="btn guide-btn" data-act="guide" id="guideBtn">Start here guide</button>` : '';
+  const guide = top.home ? `<button type="button" class="btn guide-btn" data-act="guide" id="guideBtn" aria-label="Start here guide"><span class="gfull">Start here guide</span><span class="gshort">Start here</span></button>` : '';
   const help = helpFor(current.name, current.params) ? `<button type="button" class="btn icon" data-act="help" aria-label="How to use this screen" title="How to use this screen" style="font-weight:700;font-size:17px">?</button>` : '';
-  const right = `<div class="row nowrap" style="gap:6px">${top.actions || ''}${guide}${help}<a href="#/cloud" class="btn icon" aria-label="Sync: ${esc(syncLabel())}" title="${esc(syncLabel())}" style="border:0;width:36px;background:transparent!important">${syncDot()}</a><button type="button" class="btn icon" id="meBtn" data-act="me" aria-label="Your profile, pathway and settings" style="font-weight:600;font-size:14px;${c.photo ? 'padding:0;overflow:hidden' : ''}">${avatar(c.photo, 40, esc(c.initials || ((c.name || '').trim()[0] || '').toUpperCase() || '·'))}</button></div>`;
+  const boardBtn = canCreate((t || {}).id) ? `<button type="button" class="btn pri topplus" id="topPlus" aria-label="New sketch">${icon('plus', 'style="width:18px;height:18px"')}<span>Board</span></button>` : '';
+  const right = `<div class="row nowrap" style="gap:6px">${boardBtn}${top.actions || ''}${guide}${help}<a href="#/cloud" class="btn icon" aria-label="Sync: ${esc(syncLabel())}" title="${esc(syncLabel())}" style="border:0;width:36px;background:transparent!important">${syncDot()}</a><button type="button" class="btn icon" id="meBtn" data-act="me" aria-label="Your profile, pathway and settings" style="font-weight:600;font-size:14px;${c.photo ? 'padding:0;overflow:hidden' : ''}">${avatar(c.photo, 40, esc(c.initials || ((c.name || '').trim()[0] || '').toUpperCase() || '·'))}</button></div>`;
   // One header on every screen: club badge and page title on the left, the tabs fixed in the
   // middle, your buttons on the right. Only screens deeper than a tab show a way back.
   tb.classList.add('band', 'hdr'); tb.classList.toggle('compact', !!top.compact);
@@ -143,6 +150,7 @@ function renderTop() {
       <div class="hright">${chips}${right}</div>
     </div>${sub ? `<div class="hmore">${sub}</div>` : ''}${top.bug ? `<div class="hbug">${top.bug}</div>` : ''}`;
   tb.querySelectorAll('[data-act="team"]').forEach(x => x.onclick = teamSwitcher);
+  const tp = tb.querySelector('#topPlus'); if (tp) tp.onclick = () => newSketch(S.team().id);
   const gb = tb.querySelector('[data-act="guide"]'); if (gb) gb.onclick = openStartHere;
   const sb = tb.querySelector('#bandSub'); if (sb && top.onSub) sb.onclick = top.onSub;
   tb.querySelector('[data-act="me"]').onclick = profileMenu;

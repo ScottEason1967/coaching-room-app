@@ -21,7 +21,7 @@ with sync_playwright() as p:
     check('selecting an arrow shows “Keep on the next frames”', pg.locator('#keepA').count() == 1)
     if pg.locator('#keepA').count():
         pg.check('#keepA'); pg.wait_for_timeout(300)
-        pg.click('[data-act=addFrame]'); pg.wait_for_timeout(500)
+        pg.click('[data-act=addFrame]'); pg.wait_for_timeout(300); pg.click('#nfMake'); pg.wait_for_timeout(500)   # Next frame opens a sheet since the 27 Nov editor rebuild
         fr = pg.evaluate(f"import('./js/store.js').then(S => S.get('{bid}').frames.map(f => f.arrows.map(a => a.id + (a.keep ? '*' : ''))))")
         check('a new frame carries the locked arrow, not the others', fr == [['ar1*', 'ar2'], ['ar1*']], fr)
         # mid-play: the locked arrow is drawn the whole time

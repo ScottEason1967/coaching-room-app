@@ -23,10 +23,11 @@ async def run(b):
     await go(pg, '#/board/' + bid); await pg.wait_for_timeout(500)
     m = await pg.evaluate("""(() => { const s = document.querySelector('#pitch').getBoundingClientRect(); const r = document.querySelector('#pitchrow .toolrail').getBoundingClientRect();
       const pr = document.querySelector('#pitchrow'); const tools = [...document.querySelectorAll('#pitchrow .tool')].map(t => { const b = t.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right), Math.round(b.height)]; });
-      return { cw: s.width, ch: s.height, cl: s.left, cr: s.right, rl: r.left, rr: r.right, side: pr.classList.contains('side'), iw: innerWidth, tools, bg: document.querySelector('#pitch').parentNode.style.background, sw: document.documentElement.scrollWidth }; })()""")
-    check('phone: tools stand in a column beside the court', m['side'] and m['rl'] >= m['cr'] - 1 and m['rr'] <= m['iw'] + 1, m)
-    check('phone: the court is clearly bigger than the old 209 px', m['cw'] >= 255, round(m['cw']))
-    check('phone: every tool is at least 44 px high and on screen', all(t[2] >= 44 and t[1] <= m['iw'] for t in m['tools']) and len(m['tools']) == 10, m['tools'][:2])
+      return { cw: s.width, ch: s.height, cl: s.left, cr: s.right, cb: s.bottom, rt: r.top, rl: r.left, rr: r.right, side: pr.classList.contains('side'), iw: innerWidth, tools, bg: document.querySelector('#pitch').parentNode.style.background, sw: document.documentElement.scrollWidth }; })()""")
+    # Editor redesign (27 Nov): the tools are one bottom toolbar under the court (Move, Pass, Run, Dribble, Press, Shoot, Add), not a column beside it.
+    check('phone: tools stand in one bar under the court, on screen', (not m['side']) and m['rt'] >= m['cb'] - 1 and m['rl'] >= -1 and m['rr'] <= m['iw'] + 1, m)
+    check('phone: the court is clearly bigger than the old 209 px', m['cw'] >= 240, round(m['cw']))
+    check('phone: every tool is at least 44 px high and on screen (seven of them)', all(t[2] >= 44 and t[1] <= m['iw'] for t in m['tools']) and len(m['tools']) == 7, m['tools'][:2])
     check('phone: nothing sideways to scroll', m['sw'] <= m['iw'], m['sw'])
     svg = await pg.evaluate("""(() => { const s = document.querySelector('#pitch'); const arr = [...s.querySelectorAll('[data-t="a"] line:last-child')].map(l => l.getAttribute('stroke'));
       const opp = [...s.querySelectorAll('[data-t="i"] circle[fill="#2B2F38"]')].length; const t = s.querySelectorAll('[data-t="i"] circle[fill="#D63B3B"]').length;

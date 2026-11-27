@@ -171,7 +171,9 @@ async def main():
         g = await guide(pg, 'board', [])
         txt = ' '.join(s['text'] for s in g['steps']); shows = [s.get('show') for s in g['steps']]
         check('board guide names Next frame, Play, Frame, Zoom, Shapes, Image, Print, Link', all(w in txt for w in ['Next frame', '**Play**', '**Frame**', '**Zoom**', '**Shapes**', '**Image**', '**Print**', '**Link**']))
-        check('board guide points at addFrame, play, frameMenu, #fT and the tools', all(x in shows for x in ['[data-act="addFrame"]', '[data-act="play"]', '[data-act="frameMenu"]', '#fT', '[data-tool="select"]', '[data-tool="arrow:pass"]']))
+        # Editor rebuild (27 Nov): Next frame is the #nextB chip (it opens a sheet), the arrow step points at Shoot, and Add has its own step.
+        check('board guide points at the Next frame chip, Add, play, frameMenu, #fT and the tools', all(x in shows for x in ['#nextB', '#addB', '[data-act="play"]', '[data-act="frameMenu"]', '#fT', '[data-tool="select"]', '[data-tool="arrow:shot"]']))
+        check('board guide explains the bar beside a tapped item, Add, Opposition reacts as an estimate, faint rings', all(w in txt for w in ['bar opens beside it', '**Add**', 'It is an estimate', 'Faint rings', 'Blank copy']))
         tools = await pg.evaluate("(async () => { await new Promise(r => setTimeout(r, 0)); location.hash = '#/board/bd-shape'; await new Promise(r => setTimeout(r, 500)); return [...document.querySelectorAll('[data-tool]')].map(b => b.dataset.tool + '=' + b.textContent.trim()); })()")
         print('board tools on screen:', tools)
 

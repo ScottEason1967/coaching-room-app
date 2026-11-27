@@ -3,7 +3,7 @@ import * as S from '../store.js';
 import { esc, icon, actions, sheet, closeSheet, debounce, fmtD, today, toast } from '../util.js';
 import { frameSvg } from '../pitch.js';
 import { stylesFor, SHARP, simulate, overlaySvg, styleFromMatch } from '../tester.js';
-import { pack } from '../sports/index.js';
+import { pack, aspect } from '../sports/index.js';
 
 const KEY = id => 'test:' + id;
 // Matches coming up with something in their opposition file to test against.
@@ -68,7 +68,7 @@ export default function testView(el, [id], ctx) {
   let fi = Math.min(+(S.meta()['testFrame:' + id] || 0), n - 1); let focus = null; let anim = null;
   const orient = () => (innerWidth >= 700 && innerWidth > innerHeight) ? 'h' : 'v';
   const pitch = (t = 1) => { const F = R.frames[fi];
-    return frameSvg(b.frames[fi], pm, { sport: S.get(b.team), orient: orient(), cls: 'pitch', style: 'width:100%;height:auto;border-radius:14px;display:block', attrs: 'id="testPitch" role="img" aria-label="Pitch with the opponent"',
+    return frameSvg(b.frames[fi], pm, { sport: S.get(b.team), orient: orient(), cls: 'pitch', style: 'width:var(--tw,100%);height:var(--th,auto);border-radius:14px;display:block;margin:0 auto', attrs: 'id="testPitch" role="img" aria-label="Pitch with the opponent"',
       hide: it => it.kind === 'opp' || it.kind === 'def', ...(o => ({ underlay: o.under, overlay: o.over }))(overlaySvg(F, R.findings, { focus, t, orient: orient(), numbers, sport: S.get(b.team) })) }); };
   const numbers = new Map(R.findings.map((f, i) => [f.key, i + 1]));
   const usById = new Map(R.frames.flatMap(F => F.fr.us.map(p => [p.id, p])));
@@ -90,10 +90,14 @@ export default function testView(el, [id], ctx) {
         <span class="grow"></span>${n > 1 ? `<button class="btn sm pri" data-act="play" id="tPlay">${icon('play')}Play</button>` : ''}<button class="btn sm" data-act="change" id="tChange">Change opponent</button></div>
       <div id="tPitchWrap">${pitch()}</div>
       <div class="row" id="tFocus" style="gap:8px;display:none"><span class="small grow" id="tFocusLab"></span><button class="btn sm" data-act="all">Show everything</button></div>
-      <div class="tlegend"><span><i class="lg num">1</i>Problem number in the list</span><span><i class="lg opp"></i>Their players</span><span><i class="lg cut"></i>Gets to the pass</span><span><i class="lg free"></i>Free player</span><span><i class="lg zone"></i>Outnumbered or exposed</span></div>
-      <p class="tiny muted" style="margin:0">${esc(st.sub)}. They move up to ${Math.round(SHARP[st.sharp].speed * 3)} m between frames and react in ${SHARP[st.sharp].react} s.${b.frames.some(f => (f.items || []).some(i => i.kind === 'opp')) ? ' Your opposition players on the board are their starting positions.' : ''}</p>
+      <div class="tdesk stack tight"><div class="tlegend"><span><i class="lg num">1</i>Problem number in the list</span><span><i class="lg opp"></i>Their players</span><span><i class="lg cut"></i>Gets to the pass</span><span><i class="lg free"></i>Free player</span><span><i class="lg zone"></i>Outnumbered or exposed</span></div>
+      <p class="tiny muted" style="margin:0">${esc(st.sub)}. They move up to ${Math.round(SHARP[st.sharp].speed * 3)} m between frames and react in ${SHARP[st.sharp].react} s.${b.frames.some(f => (f.items || []).some(i => i.kind === 'opp')) ? ' Your opposition players on the board are their starting positions.' : ''}</p></div>
     </div>
-    <div class="stack">
+    <div class="stack tsheet" id="tRight">
+      <button type="button" class="thandle" id="tHandle" aria-expanded="false" aria-controls="tBody" aria-label="Findings: tap or swipe up to open"><span class="tgrip"></span>
+        <span class="row between nowrap" style="gap:8px"><b>${R.findings.length ? R.findings.length + (R.findings.length === 1 ? ' thing' : ' things') + ' to look at' : 'Nothing broke'}</b><span class="tiny muted" id="tSwipe">Swipe up</span></span>
+        <span class="tpeek">${R.findings.length ? `1 · ${esc(R.findings[0].title)}` : `Against ${esc(st.against)}`}</span></button>
+      <div class="stack tbody" id="tBody">
       <div class="tband lite"><div class="tstats">
         <div class="tstat"><span class="n" style="color:#B3261E">${ser.length}</span><span class="l">Serious</span></div>
         <div class="tstat"><span class="n">${look.length}</span><span class="l">Worth a look</span></div>
@@ -103,8 +107,33 @@ export default function testView(el, [id], ctx) {
         : `<div class="empty" id="tFindings">Nothing broke against ${esc(st.against)}. Try them at Ruthless, or another style.</div>`}
       ${passes ? '' : '<p class="small muted" style="margin:0">Draw the passes with the Pass arrow and the test checks whether each one is on.</p>'}
       <div class="grid2"><button class="btn" data-act="change">Test again</button><a class="btn pri" href="#/board/${b.id}">Edit the play</a></div>
-    </div></div>`;
+      <div class="stack tight" id="tMob"></div>
+    </div></div></div>`;
 
+
+  // The whole pitch stays on screen: its size is whatever fits between the header (and the frame row) and the findings sheet.
+  const PHONE = () => matchMedia('(max-width:899px)').matches;
+  const wrapEl = el.querySelector('#tPitchWrap');
+  // Phone: the legend and the note about their speed move to the bottom of the sheet; on a laptop they sit under the pitch.
+  const extra = el.querySelector('.tdesk'), home = extra && extra.parentNode, slot = el.querySelector('#tMob');
+  const placeExtra = () => { if (!extra) return; const to = PHONE() ? slot : home; if (extra.parentNode !== to) to.appendChild(extra); };
+  const fit = () => {
+    placeExtra();
+    const ar = aspect(S.get(b.team), orient() === 'h' ? 'h' : 'v'); const r = wrapEl.getBoundingClientRect();
+    const sheetH = PHONE() ? el.querySelector('#tHandle').offsetHeight + 8 : 0;
+    const availH = Math.max(120, innerHeight - (r.top + scrollY) - (PHONE() ? sheetH : 24) - 8);
+    const w = Math.max(120, Math.min(wrapEl.clientWidth || 360, availH * ar)); wrapEl.style.setProperty('--tw', Math.round(w) + 'px'); wrapEl.style.setProperty('--th', Math.round(w / ar) + 'px');
+  };
+  const sheetEl = el.querySelector('#tRight'), handle = el.querySelector('#tHandle');
+  const setOpen = on => { sheetEl.classList.toggle('open', on); handle.setAttribute('aria-expanded', on); el.querySelector('#tSwipe').textContent = on ? 'Swipe down' : 'Swipe up'; };
+  let y0 = null, swiped = false;
+  handle.addEventListener('pointerdown', e => { y0 = e.clientY; swiped = false; try { handle.setPointerCapture(e.pointerId); } catch (_) {} });
+  handle.addEventListener('pointerup', e => { if (y0 == null) return; const dy = e.clientY - y0; y0 = null; if (dy < -24) { setOpen(true); swiped = true; } else if (dy > 24) { setOpen(false); swiped = true; } });
+  handle.addEventListener('pointercancel', () => { y0 = null; });
+  handle.addEventListener('click', () => { if (swiped) { swiped = false; return; } setOpen(!sheetEl.classList.contains('open')); });
+  const onResize = debounce(() => { fit(); }, 100); window.addEventListener('resize', onResize);
+  document.body.classList.add('editing', 'testfit');
+  requestAnimationFrame(() => { fit(); requestAnimationFrame(fit); }); setTimeout(fit, 150);
   const draw = t => { el.querySelector('#tPitchWrap').innerHTML = pitch(t); };
   const setFrame = k => { fi = k; S.setMeta('testFrame:' + id, k); el.querySelectorAll('.tframe').forEach((x, j) => x.classList.toggle('on', j === k)); };
   const animate = (done) => { cancelAnimationFrame(anim); const t0 = performance.now(); const step = now => { const t = Math.min(1, (now - t0) / 900); draw(t); if (t < 1) anim = requestAnimationFrame(step); else if (done) done(); }; anim = requestAnimationFrame(step); };
@@ -116,11 +145,11 @@ export default function testView(el, [id], ctx) {
     frame: k => { setFocus(null); setFrame(+k); animate(); },
     all: () => { setFocus(null); draw(1); },
     change: () => testSheet(b, { onRun: () => ctx.refresh() }),
-    show: key => { const f = R.findings.find(x => x.key === key); if (!f) return; setFocus(key); setFrame(f.frame); animate();
-      const w = el.querySelector('#tPitchWrap'); if (w.getBoundingClientRect().top < 60 || w.getBoundingClientRect().bottom > innerHeight) w.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
+    show: key => { const f = R.findings.find(x => x.key === key); if (!f) return; setFocus(key); setFrame(f.frame); animate(); if (PHONE()) setOpen(false);
+      const w = el.querySelector('#tPitchWrap'); if (!PHONE() && (w.getBoundingClientRect().top < 60 || w.getBoundingClientRect().bottom > innerHeight)) w.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
     play: () => { setFocus(null); let k = 0; const next = () => { setFrame(k); animate(() => { k++; if (k < n) setTimeout(next, 500); }); }; next(); }
   });
   // A finished run is recorded on the board once, when it is first shown.
   if (set.ran && set.ran !== (b.lastTest || {}).ran && S.canEdit(b)) { b.lastTest = { ran: set.ran, at: new Date().toISOString(), against: st.against, sharp: st.sharp, serious: ser.length, look: look.length }; S.put(b, { quiet: true }); }
-  return () => cancelAnimationFrame(anim);
+  return () => { cancelAnimationFrame(anim); window.removeEventListener('resize', onResize); document.body.classList.remove('editing', 'testfit'); };
 }

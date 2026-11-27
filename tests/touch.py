@@ -45,7 +45,7 @@ async def main():
         await pg.screenshot(path='shots/t3-board-h.png')
         await pg.click('[data-act="orient"]')
         # 5 add frame + play
-        await pg.click('[data-act="addFrame"]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-act="addFrame"]'); await pg.wait_for_timeout(300); await pg.click('#nfMake'); await pg.wait_for_timeout(300)   # Next frame opens a sheet since the 27 Nov editor rebuild
         r=await rec(pg,'bd-shape'); print('frames now',len(r['frames']))
         # 6 tap token -> inspector swap
         a=await center(pg,'[data-id="u0"] circle:nth-child(2)'); await tap(cdp,a); await pg.wait_for_timeout(300)

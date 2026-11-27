@@ -7,8 +7,9 @@ def check(label, ok):
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
     pg.goto('http://localhost:8765/#/board/bd-shape'); pg.wait_for_timeout(1200)
-    fr = pg.evaluate("document.querySelector('#frames').getBoundingClientRect().top"); pt = pg.evaluate("document.querySelector('#pitch').getBoundingClientRect().toJSON()")
-    check('frames are above the pitch and on screen', fr < pt['top'] and fr < 844)
+    # Editor redesign (27 Nov): the frame numbers and Next frame sit above the pitch (#fchips); the picture strip (#frames) moved below it.
+    fr = pg.evaluate("document.querySelector('#fchips').getBoundingClientRect().top"); pt = pg.evaluate("document.querySelector('#pitch').getBoundingClientRect().toJSON()")
+    check('frame numbers are above the pitch and on screen', fr < pt['top'] and fr < 844)
     check('the pitch leaves room beside it to scroll from', pt['left'] > 30)
     cdp = pg.context.new_cdp_session(pg); x, y0 = 20, 600
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y0}]})

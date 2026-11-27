@@ -155,6 +155,31 @@ function baseShape(f, st) {
   return src.map((o, i) => ({ id: 'x' + i, lab: o.lab, gk: keeper(o), bx: o.x, by: hi > lo ? 17 + (o.y - lo) * (73 - 17) / (hi - lo) : 45 }));
 }
 
+// ---- "Opposition reacts" on the board editor: one step of the engine, on one frame.
+// frame: the new frame, with our players already where they have moved to and their players still where they were.
+// Returns [{ id, x, y }] for each of their players that would move, using the same rules as simulate() for the style, but
+// as one step from where they stand: nobody moves further than the sharpness allows in one frame gap. It is an estimate.
+// Returns [] when too few opponents are on the board to tell what shape they are in (reactReady says which).
+export const reactReady = (frame, sport) => { const p = paramsFor(sport); return ((frame && frame.items) || []).filter(i => i.kind === 'opp' || i.kind === 'def').length >= p.drawnMin; };
+export function reactFrame(frame, sport, style, sharp = 'sharp', players = {}) {
+  setSurface(sport);
+  if (!reactReady(frame, sport)) return [];
+  const key = cur.styles[style] ? style : (cur.styles.mid ? 'mid' : Object.keys(cur.styles)[0]);
+  const st = { style: key, shape: '', sharp, sport };
+  const drawn = frame.items.filter(i => i.kind === 'opp' || i.kind === 'def');
+  const base = baseShape(frame, st);                       // their shape as it stands now (ids x0, x1... in the order of `drawn`)
+  const want = targets(st, base, readFrame(frame, players), null);
+  const maxMove = (SHARP[sharp] || SHARP.sharp).speed * FRAME_SECS;
+  const out = [];
+  want.forEach((w, i) => {
+    const o = drawn[i]; if (!o) return;
+    const dx = w.x - o.x, dy = w.y - o.y, d = Math.hypot(dx, dy); if (d < .3) return;
+    const k = d > maxMove ? maxMove / d : 1;
+    out.push({ id: o.id, x: Math.round((o.x + dx * k) * 100) / 100, y: Math.round((o.y + dy * k) * 100) / 100 });
+  });
+  return out;
+}
+
 export function simulate(board, players, st) {
   setSurface(st.sport);
   const sp = SHARP[st.sharp] || SHARP.sharp; const maxMove = sp.speed * FRAME_SECS;
