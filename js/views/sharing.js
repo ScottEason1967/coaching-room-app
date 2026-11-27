@@ -7,10 +7,14 @@ import { PHASES, GOAL_STATUS } from '../store.js';
 import { esc, icon, token, pin4, sheet, closeSheet, toast, shareText, fmtD, fmtAgo, lines, today, debounce, badgeSrc } from '../util.js';
 import { sessionStats, sessionKit } from '../challenges.js';
 import { kitLabel } from '../print.js';
+import { sportId } from '../sports/index.js';
+import { PILLARS, PRIDE_SRC, ROLES } from '../sports/futsal-roles.js';
+import { roleContent } from '../roles.js';
+import { jobsFor, routineLine, kindLabel, takerLabel } from '../setpieces.js';
 
 const teamInfo = T => { const t = S.get(T) || {}; return { name: t.name || '', season: t.season || '', logo: badgeSrc(t), sport: t.sport || 'football' }; };
 const drillOut = (d, T) => ({ name: d.name, type: d.type, w: d.w, h: d.h, preset: d.preset, items: d.items || [], arrows: d.arrows || [], objective: d.objective, org: d.org, how: d.how, points: d.points, prog: d.prog, reg: d.reg, players: d.players, transition: d.transition || '', success: d.success || '', questions: d.questions || '', principles: S.drillLinks(d, T).map(S.get).filter(Boolean).map(p => p.title) });
-const boardOut = b => ({ name: b.name, type: b.type, frames: b.frames.map(f => ({ name: f.name, phase: f.phase, notes: f.notes, items: f.items, arrows: f.arrows })) });
+const boardOut = b => ({ name: b.name, type: b.type, ...(b.type === 'setpiece' ? { sp: { num: b.spNum || '', line: routineLine(b), call: b.spCall || '', kind: kindLabel(S.get(b.team), b.spKind) } } : {}), frames: b.frames.map(f => ({ name: f.name, phase: f.phase, notes: f.notes, items: f.items, arrows: f.arrows })) });
 function playersFor(boards, T) {
   const pm = S.playerMap(T); const out = {};
   boards.forEach(b => b.frames.forEach(f => f.items.forEach(i => { if (i.kind === 'us' && pm[i.pid]) out[i.pid] = { num: pm[i.pid].num, name: pm[i.pid].short || pm[i.pid].name, pos: pm[i.pid].pos }; })));
@@ -41,16 +45,24 @@ export function playerSnapshot(p) {
   const T = p.team; const t = S.get(T) || {}; const opt = t.playerShare || { principles: true, keys: true, setpieces: true };
   const nm = S.nextMatch(T);
   const inSquad = nm && (!(nm.squadIds || []).length || nm.squadIds.includes(p.id));
-  const setpieces = opt.setpieces ? S.boards(T).filter(b => b.sharePlayers) : [];
-  const mBoards = nm && inSquad ? (nm.boardIds || []).map(S.get).filter(b => b && b.sharePlayers && !setpieces.includes(b)) : [];
+  // A board tagged with a position (b.pos) goes only to players in that position.
+  const mine = b => !b.pos || b.pos === p.pos;
+  const setpieces = opt.setpieces ? S.boards(T).filter(b => b.sharePlayers && mine(b)) : [];
+  const mBoards = nm && inSquad ? (nm.boardIds || []).map(S.get).filter(b => b && b.sharePlayers && mine(b) && !setpieces.includes(b)) : [];
   const all = setpieces.concat(mBoards);
+  // This player's own jobs in the set-piece routines marked for players, and (futsal) their position's role card.
+  const jobs = opt.setpieces ? jobsFor(T, { pid: p.id, pos: p.pos }, { sharedOnly: true }) : [];
+  const jobOf = new Map(jobs.map(j => [j.b.id, j.job]));
+  const rc = sportId(t) === 'futsal' && opt.roles !== false && ROLES[p.pos] ? roleContent(T, p.pos) : null;
   return {
     team: teamInfo(T),
     player: { num: p.num, name: p.name, pos: p.pos },
     goals: (p.goals || []).filter(g => g.status !== 'park').map(g => ({ text: g.text, status: GOAL_STATUS[g.status] || '', how: g.how || '' })),
     principles: opt.principles ? S.principles(T).filter(x => x.status === 'agreed').map(x => ({ phase: PHASES[x.phase].lab, title: x.title, why: x.why, subs: (x.subs || []).map(s => s.text).filter(Boolean) })) : [],
     match: nm && nm.date && inSquad ? { opponent: nm.opponent, date: nm.date, ko: nm.ko, venue: nm.venue, keys: opt.keys ? lines(nm.plan.keys) : [], instruction: (nm.instructions || {})[p.id] || '' } : null,
-    boards: all.map(boardOut), players: playersFor(all, T),
+    boards: all.map(b => ({ ...boardOut(b), ...(jobOf.get(b.id) ? { myJob: jobOf.get(b.id) } : {}) })), players: playersFor(all, T),
+    ...(jobs.length ? { setJobs: jobs.map(({ b, job }) => ({ num: b.spNum || '', name: b.name, line: routineLine(b), job })) } : {}),
+    ...(rc && rc.shared ? { role: { lab: rc.lab, attrs: rc.attrs, principles: rc.principles, ownAttrs: rc.ownAttrs, ownPrinc: rc.ownPrinc, src: { name: PRIDE_SRC.name, url: PRIDE_SRC.url }, pillars: PILLARS.map(x => ({ lab: x.lab, line: x.line })) } } : {}),
     updated: today()
   };
 }
@@ -94,7 +106,7 @@ export function shareSheet(kind, rec) {
   const url = sh.token ? cloud.shareUrl(sh.token) : '';
   const el = sheet(`<div class="stack"><div class="h2">${kind === 'player' ? 'Player page' : 'Share with staff'}</div>
     ${!ready ? `<div class="card inset small">${cloud.configured() ? 'Sign in to cloud sync first. Links live online so people can open them on their own phones.' : 'Links need cloud sync switched on. The README explains the one-off setup (about 15 minutes).'} <a href="#/cloud" id="goCloud">Cloud sync settings</a></div>`
-      : !sh.token ? `<p class="small muted" style="margin:0">Creates a private link for ${who}. They need the link and a 4-digit PIN. Five wrong PINs locks the link for 15 minutes.${kind === 'player' ? ' The page shows their development goals, your agreed principles, the next match (their instruction and the keys) and set-piece boards you’ve marked for players. Never your private notes.' : ''}</p>
+      : !sh.token ? `<p class="small muted" style="margin:0">Creates a private link for ${who}. They need the link and a 4-digit PIN. Five wrong PINs locks the link for 15 minutes.${kind === 'player' ? ' The page shows their development goals, your agreed principles, the next match (their instruction and the keys) and set-piece boards you’ve marked for players' + ((S.get(rec.team) || {}).sport === 'futsal' ? ', with the role card for their position and their own jobs in your set pieces' : ' and their own jobs in your set pieces') + '. Never your private notes.' : ''}</p>
         <button class="btn pri" id="shMake">${icon('link')}Create link and PIN</button>`
       : `<label class="field"><span>Link</span><input type="text" readonly value="${esc(url)}" id="shUrl"></label>
         <div class="row between"><div><div class="label">PIN</div><div class="display" style="font-size:40px;letter-spacing:.12em;color:var(--lamp)">${esc(sh.pin || '••••')}</div></div>

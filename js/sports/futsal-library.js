@@ -645,8 +645,24 @@ export const SESSION_TEMPLATES = [
     why: 'Keep the ball with an extra player, use the fly keeper in the final third, the full 5 v 4, then the four defending in a diamond.', src: 'Graeme Dell; José Venancio López (Spain); Jorge Braz (Portugal)' }
 ];
 
+/* ---------- Set-piece routines: the laid-out routines above, ready to copy into a team ---------- */
+// Copying one makes the team's own set-piece board (see js/setpieces.js). Jobs are the source's own
+// words about what each numbered player does (the "how it works" text above, split by player); where the
+// source names no job for a player there is none. roles: a number the source names as a position.
+export const SET_PIECES = {
+  'fz-ki-1': { short: 'FIFA Futsal Coaching Manual', kind: 'kickin', taker: '4', jobs: { 4: 'Takes the kick-in short to 3, then moves in behind 3.', 3: 'Fakes to shoot and takes an orientated touch forward, then chooses: shoot, or pass to 5.', 5: 'Loses their marker at the far post.', 2: 'Stays back to cover.' } },
+  'fz-ki-2': { short: 'FIFA Futsal Coaching Manual', kind: 'kickin', taker: '2', roles: { 5: 'PIV' }, jobs: { 2: 'Takes the kick-in to 3, then makes a diagonal run.', 3: 'Passes to the pivot, then moves into the middle for balance.', 5: 'Pivot: moves from the centre out to the wing to receive, then sets up a shot for 4 or passes to 2.', 4: 'Takes the shot if the pivot sets it up.' } },
+  'fz-co-1': { short: 'FIFA Futsal Coaching Manual', kind: 'corner', taker: '5', jobs: { 5: 'Takes the corner, keeping a wide view to see where the defenders are.', 4: 'Moves to receive from the taker, then rolls the ball back with the sole (ideally right-footed).', 3: 'Feints to receive, then moves into the penalty area to take 4’s roll-back and finish.' } },
+  'fz-co-2': { short: 'FIFA Futsal Coaching Manual', kind: 'corner', taker: '5', jobs: { 5: 'Takes the corner as a high ball for 2.', 4: 'Blocks their defender just before the corner is taken.', 3: 'Blocks their defender just before the corner is taken.', 2: 'Loses their marker, moving in a semicircle to buy time, then volleys the high ball.' } },
+  'fz-fk-1': { short: 'FIFA Futsal Coaching Manual', kind: 'freekick', taker: '', jobs: { 4: 'Blocks the nearest defender in the wall.', 5: 'Moves out to the wing to receive and shoot.', 3: 'Stays in their marker’s peripheral vision.' } },
+  'fz-fk-2': { short: 'FIFA Futsal Coaching Manual', kind: 'freekick', taker: '2', jobs: { 2: 'Takes the kick, ideally left-footed.', 4: 'Plays between the wall and the nearest side defender, then curls round for an unchallenged shot.', 3: 'Blocks the furthest defender in the wall.', 5: 'Comes off the post to block the nearest side defender, ready to react if the defender breaks the block.' } },
+  'fz-co-brazil': { short: 'FIFA Technical Study Group, World Cup 2024', kind: 'corner', taker: '', jobs: {} }
+};
+// Practices that train set pieces (the "Training them" list on the Set pieces screen).
+export const SET_PIECE_TRAINING = { att: ['fz-sp-quick', 'fz-sp-corner', 'fz-sp-real', 'fz-sp-call'], def: ['fz-sp-3teams', 'fz-sp-corner', 'fz-sp-real'] };
+
 /* ---------- Match day ---------- */
-const LAWS = 'https://the-aiff.com/media/uploads/2025/09/Futsal-Laws-of-the-Game-2025-2026_EN.pdf';   // FIFA Futsal Laws 2025-26
+export const LAWS = 'https://the-aiff.com/media/uploads/2025/09/Futsal-Laws-of-the-Game-2025-2026_EN.pdf';   // FIFA Futsal Laws 2025-26
 export const MATCH_FIELDS = {
   whatIf: { lab: 'What if…', tab: 'plan', ph: 'Score early, concede early, a player sent off, five fouls before half-time, leading or chasing with five minutes to go: what changes?' },
   units: { lab: 'Role jobs', tab: 'plan', ph: 'Goalkeeper, fixo, alas, pivot: one or two jobs each against this opponent' },

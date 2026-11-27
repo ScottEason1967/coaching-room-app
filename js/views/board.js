@@ -8,6 +8,7 @@ import { printBoard } from '../print.js';
 import { testSheet } from './test.js';
 import { shareSheet } from './sharing.js';
 import { saveBoardSketch } from './sketch.js';
+import { nextNum, kindLabel, types as spTypes, takerLabel, jobRows, jobKey, sideOf } from '../setpieces.js';
 
 // On a phone the pitch takes every touch, so it is kept short enough to leave room to scroll.
 const PHONE = () => matchMedia('(max-width:899px)').matches;
@@ -55,7 +56,7 @@ export function newBoardSheet(T, onMade) {
   el.querySelectorAll('#nbT button').forEach(b => b.onclick = () => { type = b.dataset.v; el.querySelectorAll('#nbT button').forEach(x => x.classList.toggle('on', x === b)); });
   el.querySelector('#nbC').onclick = closeSheet;
   el.querySelector('#nbM').onclick = () => {
-    const b = S.create('board', T, { name: el.querySelector('#nbN').value.trim() || BOARD_TYPES[type], type, sharePlayers: type === 'setpiece', frames: [newBoardFrame(T, el.querySelector('#nbF').value, el.querySelector('#nbO').value)] });
+    const b = S.create('board', T, { name: el.querySelector('#nbN').value.trim() || BOARD_TYPES[type], type, sharePlayers: type === 'setpiece', ...(type === 'setpiece' ? { spNum: nextNum(T), spSide: 'att', bench: true } : {}), frames: [newBoardFrame(T, el.querySelector('#nbF').value, el.querySelector('#nbO').value)] });
     closeSheet(); onMade ? onMade(b) : (location.hash = '#/board/' + b.id);
   };
 }
@@ -99,8 +100,27 @@ export default function boardView(el, [id], ctx) {
   const O = () => orient === 'auto' ? autoOrient() : orient;
   let playing = false; const undo = []; let snap = JSON.stringify(fr());
   const save = debounce(() => S.put(b), 300);
-  ctx.setTop({ back: '#/sketch', title: b.name, sub: BOARD_LABEL(b.type) + ' · ' + b.frames.length + ' frame' + (b.frames.length === 1 ? '' : 's') });
+  const SPB = b.type === 'setpiece';
+  const spTitle = () => (b.spKind || b.spNum) ? [kindLabel(team, b.spKind), b.spNum ? 'Routine ' + b.spNum : ''].filter(Boolean).join(' · ') : b.name;
+  const top = () => ctx.setTop({ back: SPB ? '#/setpieces' : '#/sketch', title: SPB ? spTitle() : b.name, sub: SPB ? `${PK.name} · Set piece · ${sideOf(b) === 'def' ? 'defending' : 'attacking'} · ${b.frames.length} frame${b.frames.length === 1 ? '' : 's'}` : BOARD_LABEL(b.type) + ' · ' + b.frames.length + ' frame' + (b.frames.length === 1 ? '' : 's') });
+  top();
 
+  // Set-piece routine fields (number, name, type, side, call, taker, everyone's job, bench, player pages).
+  function routineCard() {
+    const ps = S.players(T); const tk = b.spTaker || ''; const isP = !!(tk && S.get(tk) && S.get(tk).kind === 'player');
+    const src = b.src;
+    return `<div class="card stack tight" id="routine"><div class="h3">Routine</div>
+      <div class="row nowrap" style="gap:10px"><label class="field" style="width:86px"><span>Number</span><input type="number" inputmode="numeric" id="rNum" value="${esc(b.spNum || '')}"></label><label class="field grow"><span>Name</span><input type="text" id="rName" value="${esc(b.name)}"></label></div>
+      <div class="grid2" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="field"><span>Type</span><select id="rKind"><option value="">Not set</option>${spTypes(team).map(x => `<option value="${x.id}" ${x.id === b.spKind ? 'selected' : ''}>${esc(x.one)}</option>`).join('')}</select></label>
+        <div class="field"><span>For</span><div class="seg" id="rSide"><button data-v="att" class="${sideOf(b) === 'att' ? 'on' : ''}">Attacking</button><button data-v="def" class="${sideOf(b) === 'def' ? 'on' : ''}">Defending</button></div></div></div>
+      <label class="field"><span>Call</span><input type="text" id="rCall" value="${esc(b.spCall || '')}" placeholder="Word or signal" maxlength="30"></label>
+      <label class="field"><span>Taker</span><select id="rTaker"><option value="">Not set</option>${ps.map(p => `<option value="${p.id}" ${p.id === tk ? 'selected' : ''}>${esc(p.num)} · ${esc(p.name)}</option>`).join('')}<option value="_t" ${tk && !isP ? 'selected' : ''}>Someone else (write it in)</option></select>
+        <input type="text" id="rTakerT" value="${esc(tk && !isP ? tk : '')}" placeholder="Who takes it" maxlength="30" style="margin-top:6px;${tk && !isP ? '' : 'display:none'}"></label>
+      <div class="eyebrow" style="margin-top:4px">Everyone’s job</div><div class="stack tight" id="rJobs"></div>
+      <label class="check"><input type="checkbox" id="rBench" ${b.bench === false ? '' : 'checked'}> Add to bench sheet</label>
+      <label class="check"><input type="checkbox" id="rSP" ${b.sharePlayers ? 'checked' : ''}> Show on player pages</label>
+      ${src ? `<div class="tiny muted" id="rSrc">Source: ${esc(src.who || '')}${src.role ? ', ' + esc(src.role) : ''}${src.url ? ` · <a href="${esc(src.url)}" target="_blank" rel="noopener">original</a>` : ''}. Our own write-up; the library version never changes.</div>` : ''}</div>`;
+  }
   const sketchBar = b.type === 'sketch' ? `<div class="card row nowrap" id="sketchBar" style="gap:10px;flex-wrap:wrap;border-color:var(--accent-line)"><span class="grow small" style="min-width:200px">A sketch: play about freely. When it’s worth keeping, <b>Save to</b> a set piece, a principle, a match plan or a drill.</span><button class="btn sm" data-act="delSketch">Delete</button><button class="btn sm pri" data-act="saveTo" id="saveToBtn">Save to…</button></div>` : '';
   el.innerHTML = `<div class="stack">${sketchBar}
     ${LONG ? '' : RAIL()}
@@ -127,6 +147,7 @@ export default function boardView(el, [id], ctx) {
       </div>
       <div class="stack">
         <div class="card stack tight" id="insp"></div>
+        ${SPB ? routineCard() : ''}
         <div class="card stack tight">
           <div class="h3">This frame</div>
           <label class="field"><span>Name</span><input type="text" id="fN"></label>
@@ -137,6 +158,7 @@ export default function boardView(el, [id], ctx) {
           <label class="field"><span>Board name</span><input type="text" id="bN" value="${esc(b.name)}"></label>
           <label class="field"><span>Type</span><select id="bT">${Object.entries(BOARD_TYPES).map(([k, l]) => `<option value="${k}" ${k === b.type ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="check"><input type="checkbox" id="bSP" ${b.sharePlayers ? 'checked' : ''}> Show on player pages (set pieces)</label>
+          ${PK.id === 'futsal' ? `<label class="field"><span>For position</span><select id="bPos"><option value="">Everyone</option>${PK.positions.map(x => `<option value="${esc(x)}" ${x === b.pos ? 'selected' : ''}>${esc((PK.posLabel || {})[x] || x)}</option>`).join('')}</select></label><div class="tiny muted">On player pages, only players in this position see a board tagged for it. Everyone sees one set to Everyone.</div>` : ''}
           <div class="tiny muted">Every frame’s coaching notes go on the player pages with it, and every player on the board is named. Write those notes for the players, not about them.</div>
           <div class="row"><button class="btn sm" data-act="dupBoard">${icon('dup')}Duplicate board</button><button class="btn sm danger" data-act="delBoard">${icon('trash')}Delete board</button></div>
         </div></details>
@@ -150,7 +172,7 @@ export default function boardView(el, [id], ctx) {
     svg.style.aspectRatio = String(ar);
     const pr = el.querySelector('#pitchrow'); const side = LONG && PHONE() && !h && !fsOn;
     if (pr) { pr.classList.toggle('side', side); pr.classList.toggle('fs', fsOn); }
-    svg.style.width = fsOn ? `min(100%, calc((100dvh - 128px) * ${ar}))` : side ? `min(100%, calc((100dvh - 300px) * ${ar}))` : `min(100%, calc((100dvh - ${PHONE() ? 430 : 200}px) * ${ar}))`;
+    svg.style.width = fsOn ? `min(100%, calc((100dvh - 128px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * ${ar}))` : side ? `min(100%, calc((100dvh - 300px) * ${ar}))` : `min(100%, calc((100dvh - ${PHONE() ? 430 : 200}px) * ${ar}))`;
     el.querySelector('#oLab').textContent = h ? 'Upright' : 'Sideways';
     const fc = el.querySelector('#fsCount'); if (fc) fc.textContent = (fi + 1) + '/' + b.frames.length;
   };
@@ -179,7 +201,7 @@ export default function boardView(el, [id], ctx) {
     el.querySelector('#frames').innerHTML = b.frames.map((f, i) => `<button class="frame ${i === fi ? 'on' : ''}" data-f="${i}">${frameSvg(f, pm, { orient: 'h', sport: team })}<span>${i + 1}. ${esc(f.name || 'Frame')}</span></button>`).join('')
       + `<button class="frame" data-act="addFrame" style="align-items:center;justify-content:center;min-height:120px">${icon('plus', 'style="width:22px;height:22px"')}<span>Next frame</span></button>`;
     el.querySelectorAll('[data-f]').forEach(x => x.onclick = () => selectFrame(+x.dataset.f));
-    oppDropdown();
+    oppDropdown(); renderJobs();
   }
   // Opponents belong to the whole board: putting a shape on, changing it or taking them off applies to every
   // frame. If they have been moved by hand on any frame, that work would be lost, so ask first.
@@ -219,8 +241,32 @@ export default function boardView(el, [id], ctx) {
   el.querySelector('#fT').oninput = e => { fr().notes = e.target.value; save(); };
   const renderFramesSoon = debounce(renderFrames, 300);
   el.querySelector('#bN').oninput = e => { b.name = e.target.value; save(); };
-  el.querySelector('#bT').onchange = e => { b.type = e.target.value; save(); };
-  el.querySelector('#bSP').onchange = e => { b.sharePlayers = e.target.checked; save(); };
+  el.querySelector('#bT').onchange = e => { const was = b.type; b.type = e.target.value; if (b.type === 'setpiece' && !b.spNum) b.spNum = nextNum(T); if (was === 'setpiece' || b.type === 'setpiece') { save.flush(); ctx.refresh(); } else save(); };
+  const bp = el.querySelector('#bPos'); if (bp) bp.onchange = () => { b.pos = bp.value; save(); };
+  const setSP = v => { b.sharePlayers = v; el.querySelector('#bSP').checked = v; const r = el.querySelector('#rSP'); if (r) r.checked = v; save(); };
+  el.querySelector('#bSP').onchange = e => setSP(e.target.checked);
+  if (SPB) {
+    const $ = s2 => el.querySelector(s2);
+    $('#rSP').onchange = e => setSP(e.target.checked);
+    $('#rBench').onchange = e => { b.bench = e.target.checked; save(); };
+    $('#rNum').oninput = e => { b.spNum = e.target.value === '' ? '' : +e.target.value; save(); top(); };
+    $('#rName').oninput = e => { b.name = e.target.value; $('#bN').value = b.name; save(); };
+    $('#bN').addEventListener('input', e => { $('#rName').value = e.target.value; });
+    $('#rKind').onchange = e => { b.spKind = e.target.value; save(); top(); };
+    el.querySelectorAll('#rSide button').forEach(x => x.onclick = () => { b.spSide = x.dataset.v; el.querySelectorAll('#rSide button').forEach(y => y.classList.toggle('on', y === x)); save(); top(); });
+    $('#rCall').oninput = e => { b.spCall = e.target.value; save(); };
+    $('#rTaker').onchange = e => { const v = e.target.value; $('#rTakerT').style.display = v === '_t' ? '' : 'none'; b.spTaker = v === '_t' ? $('#rTakerT').value : v; save(); if (v === '_t') $('#rTakerT').focus(); };
+    $('#rTakerT').oninput = e => { b.spTaker = e.target.value; save(); };
+  }
+  // One row per player on the first frame; rebuilt only when the players change, so typing is never interrupted.
+  let jobSig = '';
+  function renderJobs() {
+    const box = el.querySelector('#rJobs'); if (!box) return;
+    const rows = jobRows(b); const sig = JSON.stringify(rows);
+    if (sig === jobSig) return; jobSig = sig;
+    box.innerHTML = rows.length ? rows.map((r, i) => `<div class="row nowrap" style="gap:8px"><span class="badge-num" style="width:34px;height:34px;flex:none;font-size:13px">${esc(r.num || '·')}</span><span class="tiny muted" style="width:38px;flex:none">${esc(r.pos || '')}</span><input type="text" data-jk="${i}" aria-label="Job for ${esc(r.name || r.num || r.pos || 'player')}" placeholder="Job in the routine" value="${esc((b.spJobs || {})[r.key] || '')}" style="flex:1;min-width:0"></div>`).join('') : '<div class="small muted">Put players on the first frame and give each a job.</div>';
+    box.querySelectorAll('[data-jk]').forEach(inp => inp.oninput = () => { b.spJobs ||= {}; b.spJobs[rows[+inp.dataset.jk].key] = inp.value; save(); });
+  }
 
   function selectFrame(i) {
     fi = i; S.setMeta('frame:' + id, i); cv.sel = null; undo.length = 0; snap = JSON.stringify(fr());
@@ -264,7 +310,9 @@ export default function boardView(el, [id], ctx) {
       box.querySelector('#swap').onchange = e => {
         const nid = e.target.value; if (!nid) return; const oid = it.pid;
         // The same person in every frame: a board shows one team moving, so a swap applies to all of it.
+        const oldKey = jobKey(it); const J = b.spJobs;
         b.frames.forEach(f2 => f2.items.forEach(x => { if (x.kind !== 'us') return; if (x.id === it.id || (oid && x.pid === oid)) x.pid = nid; else if (x.pid === nid) x.pid = oid; }));
+        if (J) { const a = J[oldKey], c = J[nid]; if (a !== undefined) J[nid] = a; else delete J[nid]; if (c !== undefined && oid) J[oid] = c; else if (oldKey !== nid) delete J[oldKey]; }
         cv.o.changed(); cv.render(); renderInsp();
       };
     } else if (it.kind === 'opp' || it.kind === 'text') {
@@ -282,11 +330,21 @@ export default function boardView(el, [id], ctx) {
     });
   }
 
+  // Scroll so the whole pitch is on screen below the header (which stays stuck at the top), centred in
+  // the space left if it fits. Done by hand: scrollIntoView on iPhone ignored the header and could leave
+  // the pitch underneath it or off the top.
+  function showWholePitch() {
+    const hdr = document.getElementById('topbar'); const top = hdr ? hdr.offsetHeight : 0;
+    const r = svg.getBoundingClientRect(), room = innerHeight - top;
+    if (r.top >= top && r.bottom <= innerHeight) return;
+    const off = r.height < room ? (room - r.height) / 2 : 0;
+    window.scrollTo(0, Math.max(0, scrollY + r.top - top - off));
+  }
   function play() {
     if (playing || b.frames.length < 2) { if (b.frames.length < 2) toast('Add a second frame to play it through'); return; }
     playing = true; let i = 0; const dur = 1100;
     // On a phone, bring the whole pitch into the middle of the screen before it plays.
-    if (PHONE()) svg.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (PHONE() && !fsOn) showWholePitch();
     const step = () => {
       if (i >= b.frames.length - 1) { playing = false; selectFrame(b.frames.length - 1); return; }
       const A = b.frames[i], B = b.frames[i + 1]; const t0 = performance.now();
@@ -317,7 +375,7 @@ export default function boardView(el, [id], ctx) {
     pan: a => { const [x, y] = a.split(',').map(Number); cv.pan(x * .4, y * .4); },
     rm: () => cv.remove(),
     addFrame: () => {
-      const f = clone(fr()); f.id = uid(); f.name = 'Frame ' + (b.frames.length + 1); f.notes = ''; f.arrows = f.arrows.filter(a => a.keep);
+      const f = clone(fr()); f.id = uid(); f.name = SPB && ['Setup', 'Move', 'Finish'][b.frames.length] || 'Frame ' + (b.frames.length + 1); f.notes = ''; f.arrows = f.arrows.filter(a => a.keep);
       b.frames.splice(fi + 1, 0, f); S.put(b); selectFrame(fi + 1); toast('New frame: move players to show what happens next');
     },
     shape: () => shapeSheet(),

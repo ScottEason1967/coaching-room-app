@@ -29,11 +29,13 @@ export default function squad(el, params, ctx) {
         <span class="capts">${['c', 'vc'].map(v => `<button type="button" class="capt ${p.capt === v ? 'on' : ''}" data-capt="${p.id}" data-v="${v}" aria-pressed="${p.capt === v}" aria-label="${v === 'c' ? 'Captain' : 'Vice-captain'}: ${esc(p.name)}" title="${v === 'c' ? 'Captain' : 'Vice-captain'}">${v.toUpperCase()}</button>`).join('')}</span></div>`; }).join('')}</div>` : '<div class="empty">No players yet.</div>'}
   </div>
   <div class="stack">
+    ${PK.id === 'futsal' ? '<a class="card link stack tight" href="#/roles" id="squadRoles" style="text-decoration:none"><div class="h3">Role cards</div><div class="small muted">What each position is asked to do, from England Futsal’s Pride DNA, with their set-piece jobs.</div></a>' : ''}
     <div class="card stack tight"><div class="h3">Player pages</div>
       <p class="small muted" style="margin:0">Each player can have a private link and PIN to their own page. Choose what goes on every page:</p>
       <label class="check"><input type="checkbox" data-o="principles" ${opt.principles ? 'checked' : ''}> Agreed principles of play</label>
       <label class="check"><input type="checkbox" data-o="keys" ${opt.keys ? 'checked' : ''}> Keys to winning for the next match</label>
       <label class="check"><input type="checkbox" data-o="setpieces" ${opt.setpieces ? 'checked' : ''}> Boards marked “show on player pages”</label>
+      ${PK.id === 'futsal' ? '<label class="check"><input type="checkbox" data-o="roles" ' + (opt.roles !== false ? 'checked' : '') + '> Role card for their position</label>' : ''}
       <p class="tiny muted" style="margin:0">Always on: their number, development goals and their own match instruction. Never: your private notes or anyone else’s profile.</p>
       <button class="btn" data-act="pushAll" ${links ? '' : 'disabled'}>${icon('rotate')}Update all ${links} player page${links === 1 ? '' : 's'}</button>
       <p class="tiny muted" style="margin:0">If any players are under 18, check your club’s safeguarding policy before sending links (for example, send through a parent).</p>

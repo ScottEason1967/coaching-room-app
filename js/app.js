@@ -7,6 +7,8 @@ import home, { openStartHere } from './views/home.js';
 import { teamHome, training, matches, analysis, sketch } from './views/hubs.js';
 import model, { principleView } from './views/model.js';
 import board, { boardList } from './views/board.js';
+import setPieces, { benchView } from './views/setpieces.js';
+import roles from './views/roles.js';
 import testView from './views/test.js';
 import drill from './views/drill.js';
 import session from './views/session.js';
@@ -31,6 +33,8 @@ const ROUTES = {
   teamhome: { v: teamHome, nav: 'team' },
   model: { v: model, nav: 'team', detail: true }, principle: { v: principleView, nav: 'team', detail: true },
   squad: { v: squad, nav: 'team', detail: true }, staff: { v: staffView, nav: 'team', detail: true }, join: { v: joinView, nav: 'home', detail: true }, player: { v: playerView, nav: 'team', detail: true },
+  roles: { v: roles, nav: 'team', detail: true },
+  setpieces: { v: setPieces, nav: 'team', detail: true }, bench: { v: benchView, nav: 'team', detail: true },
   sketch: { v: sketch, nav: 'team', detail: true }, board: { v: board, nav: 'team', detail: true }, test: { v: testView, nav: 'team', detail: true },
   training: { v: training, nav: 'training', sec: 'training' },
   drill: { v: drill, nav: 'training', sec: 'training', detail: true }, session: { v: session, nav: 'training', sec: 'training', detail: true },
@@ -107,7 +111,7 @@ function renderNav(on) {
 // A tab's own page: going back there is what the tabs are for.
 const isTabHome = h => h === '#/home' || h === '#/teamhome' || h === '#/' || /^#\/(training|matches|analysis)(\/|$)/.test(h || '');
 const BACK_WORD = h => (h || '').startsWith('#/training') || h === '#/ideas' ? 'Training' : h.startsWith('#/matches') ? 'Match' : h.startsWith('#/mtemplates') ? 'Templates' : h.startsWith('#/analysis') ? 'Analysis'
-  : h === '#/teamhome' ? 'Team' : h === '#/staff' ? 'Staff' : h === '#/model' ? 'Game model' : h === '#/squad' ? 'Squad' : h === '#/sketch' ? 'Sketch' : h === '#/more' ? 'Settings' : h === '#/home' ? 'Home'
+  : h === '#/teamhome' ? 'Team' : h === '#/staff' ? 'Staff' : h === '#/model' ? 'Game model' : h === '#/squad' ? 'Squad' : h === '#/sketch' ? 'Sketch' : h === '#/setpieces' ? 'Set pieces' : h === '#/more' ? 'Settings' : h === '#/home' ? 'Home'
   : h.startsWith('#/session/') ? 'Session' : h.startsWith('#/match/') ? 'Match plan' : h.startsWith('#/block/') ? 'Block' : h.startsWith('#/principle/') ? 'Principle' : 'Back';
 
 // On a laptop or iPad the main menu sits in the top bar, so it never scrolls away or slides under it.
@@ -291,7 +295,7 @@ async function boot() {
     if (src === 'savefail') toast('This device is out of storage space. Export a backup from More.', 5000);
     if (src === 'readonly') toast('You can see this team but not change it. Ask its owner or an admin for coach access.', 5000);
     if (src === 'members') { const T1 = S.team(); document.body.classList.toggle('viewonly', !!T1 && S.roleIn(T1.id) === 'viewer'); if (['staff', 'teamhome', 'home'].includes(current.name)) safeRefresh(); else renderTop(); }
-    if (src === 'conflict') toast('Someone else changed the same thing more recently, so their version is kept. What you wrote is saved under your profile picture > Cloud sync.', 7000);
+    if (src === 'conflict') toast('A newer change to the same thing came from another device or another coach, so that version is kept. What you wrote is saved under your profile picture > Cloud sync.', 7000);
   });
   cloud.onStatus(() => { const s = $('#topbar'); if (s) renderTop(); if (document.getElementById('teamLoading') && S.meta().lastSync) safeRefresh(); const sd = $('#sideSync'); if (sd) sd.innerHTML = `${syncDot()}<span>${syncLabel()}</span>`; });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

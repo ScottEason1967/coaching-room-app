@@ -2,7 +2,7 @@
 import * as S from '../store.js';
 import { esc, icon, actions, sheet, closeSheet, debounce, fmtD, today, toast } from '../util.js';
 import { frameSvg } from '../pitch.js';
-import { STYLES, SHARP, simulate, overlaySvg, styleFromMatch } from '../tester.js';
+import { stylesFor, SHARP, simulate, overlaySvg, styleFromMatch } from '../tester.js';
 import { pack } from '../sports/index.js';
 
 const KEY = id => 'test:' + id;
@@ -19,8 +19,9 @@ export function resolveTest(b, set) {
   const T = b.team;
   if (set.opp && set.opp.startsWith('match:')) {
     const m = S.get(set.opp.slice(6));
-    if (m) { const st = styleFromMatch(m); return { ...st, sharp: set.sharp || st.sharp, against: m.opponent, sub: matchSays(m) }; }
+    if (m) { const st = styleFromMatch(m, S.get(T)); return { ...st, sharp: set.sharp || st.sharp, against: m.opponent, sub: matchSays(m) }; }
   }
+  const STYLES = stylesFor(S.get(T));
   const style = STYLES[set.opp] ? set.opp : 'high';
   return { style, shape: '', sharp: set.sharp || 'sharp', against: STYLES[style].lab, sub: STYLES[style].says };
 }
@@ -33,7 +34,7 @@ export function testSheet(b, { onRun } = {}) {
     <div><div class="h1" style="margin:0">Test this play</div><p class="small muted" style="margin:4px 0 0">A defending side moves against it, frame by frame, and the app shows where it breaks.</p></div>
     <div class="ghead" style="margin:0">Who are you testing it against?</div>
     <div class="gl" id="tOpps">${ms.map((m, i) => opt('match:' + m.id, m.opponent, `From the opposition file: ${matchSays(m)}`, i === 0 ? ` <span class="pill good" style="margin-left:6px">${m.date ? fmtD(m.date) : 'Next match'}</span>` : '')).join('')}
-      ${Object.entries(STYLES).map(([k, s]) => opt(k, s.lab, s.says)).join('')}</div>
+      ${Object.entries(stylesFor(S.get(T))).map(([k, s]) => opt(k, s.lab, s.says)).join('')}</div>
     ${ms.length ? '' : '<p class="tiny muted" style="margin:0">Fill in “How they press” in a match’s opposition file and you can test against that team here.</p>'}
     <div class="ghead" style="margin:0">How sharp are they?</div>
     <div class="seg" role="radiogroup" id="tSharp">${Object.entries(SHARP).map(([k, s]) => `<button type="button" role="radio" aria-checked="${cur.sharp === k}" class="${cur.sharp === k ? 'on' : ''}" data-s="${k}">${s.lab}</button>`).join('')}</div>

@@ -4,6 +4,7 @@
 import * as S from '../store.js';
 import { esc, icon, uid, clone, today, fmtD, sheet, closeSheet, toast } from '../util.js';
 import { pack, sportId } from '../sports/index.js';
+import { nextNum } from '../setpieces.js';
 
 // A tactics frame as a drill on a full pitch: our players become attackers (keepers stay keepers),
 // opponents become defenders, kit and arrows carry over.
@@ -36,7 +37,7 @@ export function saveBoardSketch(b, frameIndex) {
       <button class="item" data-to="drill"><span class="badge-num" style="background:var(--surface2);color:var(--text2)">${icon('training', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">A new drill</span><span class="s">This frame on a full pitch, in your drills to edit</span></span></button>
     </div><div id="svPick"></div><button class="btn" id="svX">Cancel</button></div>`);
   const name = () => el.querySelector('#svN').value.trim();
-  const keep = type => { b.type = type; if (name()) b.name = name(); if (type === 'setpiece') b.sharePlayers = true; S.put(b); };
+  const keep = type => { b.type = type; if (name()) b.name = name(); if (type === 'setpiece') { b.sharePlayers = true; if (!b.spNum) b.spNum = nextNum(T); if (!b.spSide) b.spSide = 'att'; if (b.bench == null) b.bench = true; } S.put(b); };
   const pick = (title, rows, onPick) => {
     el.querySelector('#svPick').innerHTML = `<div class="eyebrow" style="margin:6px 0">${esc(title)}</div>${rows.length ? `<div class="list">${rows.map(([id, t, s]) => `<button class="item" data-pk="${id}"><span class="grow"><span class="t" style="display:block">${esc(t)}</span><span class="s">${esc(s)}</span></span></button>`).join('')}</div>` : '<div class="empty">Nothing to pick yet.</div>'}`;
     el.querySelectorAll('[data-pk]').forEach(x => x.onclick = () => onPick(x.dataset.pk));

@@ -64,5 +64,6 @@ export default {
   systems: FORMATIONS, defaultSystem: '4-3-3 (6 + two 8s)', oppShapes: OPP_SHAPES,
   oppName: f => f.replace(' (6 + two 8s)', '').replace(' (block)', ' low block'),
   areas: AREAS, testIt: true,
+  setPieceTypes: [['corner', 'Corners', 'Corner'], ['freekick', 'Free kicks', 'Free kick'], ['throwin', 'Throw-ins', 'Throw-in'], ['penalty', 'Penalties', 'Penalty']],
   posRe: 'GK|RB|CB|LB|FB|RWB|LWB|DM|CM|AM|6|8|10|RM|LM|RW|LW|W|CF|ST|9'
 };

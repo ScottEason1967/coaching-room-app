@@ -12,6 +12,7 @@ import { drillSvg, frameSvg } from '../pitch.js';
 import { newBlock, programmeHtml } from './block.js';
 import { BOARD_LABEL, newBoardFrame } from './board.js';
 import { pack } from '../sports/index.js';
+import { routines, routineLine } from '../setpieces.js';
 
 export const SECTIONS = {
   team: { lab: 'Team', ic: 'model', href: '#/teamhome' },
@@ -77,6 +78,9 @@ export function teamHome(el, params, ctx) {
        ${ms.length < 2 ? '<div class="small muted">Just you so far. Bring your manager and assistant in, so you plan sessions and matches together.</div>' : ''}`
     : `<div class="tempty">Bring your manager and assistant in, so you plan sessions and matches together.</div>`;
 
+  const rt = routines(T);
+  const setp = rt.length ? `<div class="tlist">${rt.slice(0, 4).map(b => `<div class="trow"><span class="shirt">${esc(b.spNum || '·')}</span><span class="grow ell">${esc(b.name)}</span><span class="tiny muted">${esc(routineLine(b).split(' · ')[0])}</span></div>`).join('')}</div>`
+    : `<div class="tempty">Corners, free kicks and restarts: a number, a call, a taker and a job for everyone.</div>`;
   const sk = bs.slice(0, 2);
   const sketch = sk.length
     ? `<div class="tthumbs">${sk.map(b => `<div class="tthumb">${frameSvg(b.frames[0] || { items: [], arrows: [] }, pm, { sport: t, orient: 'h', style: 'width:100%;height:auto;border-radius:10px;display:block' })}<span class="tiny ell">${esc(b.name)} · ${fmtAgo(b.upd)}</span></div>`).join('')}</div>`
@@ -91,6 +95,7 @@ export function teamHome(el, params, ctx) {
     <div class="tgrid">
       ${card('tModel', '#/model', 'model', 'Game model', ps.length ? `${agreed} of ${ps.length} agreed` : '', model, ps.length ? (agreed < ps.length ? 'Agree the drafts' : 'Open the game model') : 'Write your first principle')}
       ${card('tSquad', '#/squad', 'squad', 'Squad', pl.length ? pl.length + ' players' : '', squad, pl.length ? (unset ? 'Give everyone a position' : 'Player pages and goals') : 'Paste your squad')}
+      ${card('tSetPieces', '#/setpieces', 'flag', 'Set pieces', rt.length ? rt.length + ' routine' + (rt.length === 1 ? '' : 's') : '', setp, rt.length ? 'Routines and bench sheet' : 'Add your first routine')}
       ${card('tStaff', '#/staff', 'staff', 'Staff', ms.length > 1 ? ms.length + ' coaches' : '', staff, '+ Invite a coach')}
       ${card('tSketch', '#/sketch', 'sketch', 'Sketch', bs.length ? bs.length + ' saved' : '', sketch, bs.length ? 'All sketches' : 'Start a sketch')}
     </div></div>`;
@@ -189,7 +194,7 @@ export function sketch(el, params, ctx) {
     <div class="bigpicks">${bigBtn('newT', 'board', 'Tactics', 'A full pitch with your team on it. Move, draw, add frames.', true, 'newSketch')}${bigBtn('newD', 'training', 'Drill', 'An area with cones and players, like a practice.', true, 'newDrillSketch')}</div>
     <div class="row between"><div class="eyebrow" style="margin:0">Recent sketches</div>${recent.length ? '<button class="btn sm" data-act="clear" id="clearSketches">Clear all</button>' : ''}</div>
     ${recent.length ? `<div class="grid3" id="sketches">${recent.map(card).join('')}</div><p class="tiny muted" style="margin:0">Sketches stay here until you save them somewhere with <b>Save to</b>, or delete them.</p>` : '<div class="empty">Nothing sketched yet.</div>'}
-    ${saved.length ? `<div class="eyebrow">Saved boards</div><p class="tiny muted" style="margin:0">Shapes, phases and set pieces used by your game model and match plans.</p><div class="grid3" id="savedBoards">${saved.map(b => card({ k: 'b', r: b })).join('')}</div>` : ''}
+    ${saved.length ? `<div class="eyebrow">Saved boards</div><p class="tiny muted" style="margin:0">Shapes, phases and set pieces used by your game model and match plans. Set-piece routines, with calls and a bench sheet, are on <a href="#/setpieces">Set pieces</a>.</p><div class="grid3" id="savedBoards">${saved.map(b => card({ k: 'b', r: b })).join('')}</div>` : ''}
   </div>`;
   const n = recent.length + 1;
   actions(el, {

@@ -701,7 +701,7 @@ html{scrollbar-gutter:stable;overflow-y:scroll}
 }
 @media (min-width:900px){.fsbtn{display:none}}
 .pitchrow.fs{position:fixed;inset:0;z-index:1000;background:#0B0F19;display:flex;flex-direction:column}
-.pitchrow.fs .fsbar{display:flex;order:0;align-items:center;gap:8px;height:48px;padding:0 8px;color:#fff;flex:none}
+.pitchrow.fs .fsbar{display:flex;order:0;align-items:center;gap:8px;height:calc(48px + var(--safe-t));padding:var(--safe-t) 8px 0;box-sizing:border-box;color:#fff;flex:none}
 .pitchrow.fs .fsbar .btn{background:rgba(255,255,255,.14);color:#fff;border-color:transparent;min-height:40px}
 .pitchrow.fs .fsbar .fsttl{flex:1;text-align:center;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pitchrow.fs .fsbar .fscount{min-width:34px;text-align:center;font-family:var(--mono,monospace);font-weight:700}

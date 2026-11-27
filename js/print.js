@@ -4,6 +4,7 @@ import { PHASES, INTERVENTIONS, CORNERS, TAGS, DIRECTION, tagsFor } from './stor
 import { esc, nl2br, fmtDY, lines } from './util.js';
 import { frameSvg, drillSvg, EQUIP } from './pitch.js';
 import { sessionStats, sessionKit } from './challenges.js';
+import { routines, onBench, sideOf, kindLabel, takerLabel } from './setpieces.js';
 
 const COLOUR = { '#F2B705': 'yellow', '#FF7A00': 'orange', '#3D7BFF': 'blue', '#D63B3B': 'red', '#FFFFFF': 'white', '#2FB67A': 'green' };
 export function kitLabel(k) {
@@ -25,6 +26,20 @@ export function boardHtml(b, pm) {
 export function printBoard(b) {
   doPrint(head(b.name, `${teamName(b.team)} · ${b.frames.length} frame${b.frames.length === 1 ? '' : 's'}`, b.team) + boardHtml(b, S.playerMap(b.team)));
 }
+
+// Bench sheet: a page for each side (attacking, defending) with one card per routine on the bench.
+export function benchHtml(T) {
+  const t = S.get(T); const pm = S.playerMap(T); const all = routines(T).filter(onBench);
+  const page = (sd, lab) => {
+    const l = all.filter(b => sideOf(b) === sd); if (!l.length) return '';
+    return `<div class="benchpage"><h1>Bench sheet: ${lab}</h1><div class="meta">${teamName(T)}</div>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:5mm">${l.map(b => `<div class="avoid" style="border:1px solid #999;border-radius:3mm;padding:3mm"><div style="display:flex;gap:3mm;align-items:center;margin-bottom:2mm"><span style="background:#0E1A33;color:#fff;min-width:9mm;height:9mm;line-height:9mm;text-align:center;border-radius:2mm;font-weight:700;font-size:13pt">${esc(b.spNum || '·')}</span><b style="font-size:13pt">${esc(kindLabel(t, b.spKind) || 'Set piece')}: ${esc(b.name)}</b></div>
+        ${frameSvg((b.frames || [])[0] || { items: [], arrows: [] }, pm, { sport: t, orient: 'h', style: 'width:100%;max-height:70mm' })}
+        <div style="margin-top:2mm;font-size:12pt"><b>Call:</b> ${esc(b.spCall || '—')}<br><b>Taker:</b> ${esc(takerLabel(b) || '—')}</div></div>`).join('')}</div></div>`;
+  };
+  return page('att', 'attacking') + (all.some(b => sideOf(b) === 'att') && all.some(b => sideOf(b) === 'def') ? '<div class="brk"></div>' : '') + page('def', 'defending');
+}
+export function printBench(T) { doPrint(benchHtml(T)); }
 
 export function drillHtml(d, T, mins, talk) {
   const ps = S.drillLinks(d, T).map(S.get).filter(Boolean);

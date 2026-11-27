@@ -26,6 +26,7 @@ export default function model(el, params, ctx) {
   el.innerHTML = `<div class="split wide-right"><div class="stack">
     <div class="row between"><div class="small muted">${ps.filter(p => p.status === 'agreed').length} of ${ps.length} principles agreed</div>
       <button class="btn sm" data-act="history">${icon('book')}Version ${versionCount(T) + 1} · history</button></div>${chalJump()}
+    ${pack(t).id === 'futsal' ? `<div class="gl"><a class="gr" href="#/roles" id="roleCardsLink">${icon('squad', 'style="width:18px;height:18px;flex:none"')}<span class="lbl">Role cards<small>Goalkeeper, fixo, ala and pivot, from England Futsal’s Pride DNA</small></span><span class="chev">›</span></a></div>` : ''}
     <div class="chips scroll" role="tablist" aria-label="Phases">${PKS.map(k => `<button class="chip ${k === ph ? 'on' : ''}" role="tab" aria-selected="${k === ph}" data-act="phase" data-arg="${k}">${PHASES[k].lab} <span style="opacity:.7">${ps.filter(p => p.phase === k).length}</span></button>`).join('')}<button class="chip ${ph === 'shape' ? 'on' : ''}" data-act="phase" data-arg="shape">Shape &amp; roles</button></div>
     ${ph === 'shape' ? shapeHtml(t, roles, st) : `
     <div class="card stack tight"><div class="row between"><div class="eyebrow">Identity</div>${cb ? `<a class="tiny" href="#/block/${cb.id}">Block: ${esc(cb.title)} · week ${S.weekOf(cb, today())} of ${cb.weeks}</a>` : '<a class="tiny" href="#/training/programme">No block running</a>'}</div>

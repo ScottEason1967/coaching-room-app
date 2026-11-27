@@ -108,7 +108,7 @@ export function boardItem(it, sc, players, sport = null) {
     const p = players && players[it.pid];
     const gk = p ? p.pos === 'GK' : it.role === 'GK';
     const name = p ? (p.short || p.name || '') : (it.role || '');
-    return tokenSvg(sc, gk ? GK_COL : TEAM_COL, p ? p.num : '', name.length > 12 ? name.slice(0, 11) + '…' : name);
+    return tokenSvg(sc, gk ? GK_COL : TEAM_COL, p ? p.num : (it.label || ''), name.length > 12 ? name.slice(0, 11) + '…' : name);
   }
   if (it.kind === 'opp') return tokenSvg(sc, oppColour(sport), it.label || '', '');
   const e = EQUIP[it.kind]; return e ? e.draw(it, sc) : '';

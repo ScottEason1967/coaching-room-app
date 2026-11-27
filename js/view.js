@@ -55,7 +55,8 @@ async function open(p, remember) {
   }
 }
 
-const board = (b, pm) => `<div class="card stack"><div class="row between"><div class="h2">${esc(b.name)}</div><span class="tiny muted">${b.frames.length} frame${b.frames.length === 1 ? '' : 's'}</span></div>
+const board = (b, pm) => `<div class="card stack"><div class="row between"><div class="h2">${b.sp && b.sp.num ? esc(b.sp.num) + '. ' : ''}${esc(b.name)}</div><span class="tiny muted">${b.frames.length} frame${b.frames.length === 1 ? '' : 's'}</span></div>
+  ${b.sp && b.sp.line ? `<div class="small muted">${esc(b.sp.line)}</div>` : ''}${b.myJob ? `<div class="job stack tight"><div class="eyebrow" style="color:var(--accent-ink)">Your job</div><div style="font-size:16px">${nl2br(b.myJob)}</div></div>` : ''}
   ${b.frames.map((f, i) => `<div class="stack tight"><div class="h3">${i + 1}. ${esc(f.name || '')}</div>${frameSvg(f, pm, { sport: ((data && data.data && data.data.team) || {}).sport, style: 'width:100%;height:auto;border-radius:14px;max-height:80vh' })}${f.notes ? `<div class="small" style="color:var(--text2)">${nl2br(f.notes)}</div>` : ''}</div>`).join('')}</div>`;
 const list = (title, arr) => arr && arr.length ? `<div class="card stack tight"><div class="h3">${title}</div><ul class="small" style="margin:0;padding-left:18px;color:var(--text2)">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
 const row = (l, v) => v ? `<div class="stack tight" style="padding:8px 0;border-top:1px solid var(--line)"><div class="eyebrow">${l}</div><div class="small">${nl2br(v)}</div></div>` : '';
@@ -76,6 +77,15 @@ function render() {
         ${d.match.keys && d.match.keys.length ? `<div class="eyebrow" style="margin-top:8px">What wins us the game</div><ol class="small" style="margin:0;padding-left:20px">${d.match.keys.map(k => `<li>${esc(k)}</li>`).join('')}</ol>` : ''}</div>`;
     }
     if ((d.goals || []).length) h += `<div class="card stack tight"><div class="h3">Your development goals</div>${d.goals.map(g => `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row between nowrap"><span style="font-weight:600">${esc(g.text)}</span><span class="pill ${g.status === 'Achieved' ? 'good' : ''}">${esc(g.status)}</span></div>${g.how ? `<div class="small muted">${nl2br(g.how)}</div>` : ''}</div>`).join('')}</div>`;
+    if (d.role) {
+      const r = d.role; const li = a => `<ul class="small" style="margin:0;padding-left:18px;color:var(--text2)">${(a || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+      h += `<div class="card stack tight" id="roleCard"><div class="eyebrow">Your role</div><div class="h1" style="font-size:30px">${esc(r.lab)}</div>
+        <div class="label" style="margin-top:6px">Role-specific attributes${r.ownAttrs ? ' <span class="tiny muted">(our wording)</span>' : ''}</div>${li(r.attrs)}
+        <div class="label" style="margin-top:6px">Key principles${r.ownPrinc ? ' <span class="tiny muted">(our wording)</span>' : ''}</div>${li(r.principles)}
+        ${(r.pillars || []).length ? `<div class="label" style="margin-top:6px">The Pride DNA</div><ul class="small" style="margin:0;padding-left:18px;color:var(--text2)">${r.pillars.map(x => `<li><b>${esc(x.lab)}</b>: ${esc(x.line)}</li>`).join('')}</ul>` : ''}
+        ${r.src ? `<div class="tiny muted">Source: <a href="${esc(r.src.url)}" target="_blank" rel="noopener">${esc(r.src.name)}</a> (England Futsal)</div>` : ''}</div>`;
+    }
+    if ((d.setJobs || []).length) h += `<div class="card stack tight" id="setJobs"><div class="h3">Your jobs in our set pieces</div>${d.setJobs.map(j => `<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="font-weight:600">${j.num ? esc(j.num) + '. ' : ''}${esc(j.name)}</div>${j.line ? `<div class="tiny muted">${esc(j.line)}</div>` : ''}<div class="small">${nl2br(j.job)}</div></div>`).join('')}</div>`;
     (d.boards || []).forEach(b => h += board(b, d.players));
     if ((d.principles || []).length) h += `<div class="card stack tight"><div class="h3">How we play</div>${d.principles.map(x => `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="eyebrow">${esc(x.phase)}</div><div style="font-weight:600">${esc(x.title)}</div>${x.why ? `<div class="small muted">${esc(x.why)}</div>` : ''}${x.subs.length ? `<ul class="small" style="margin:4px 0 0;padding-left:18px">${x.subs.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`;
     h += '</div>';

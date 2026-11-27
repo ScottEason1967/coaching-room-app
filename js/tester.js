@@ -4,9 +4,8 @@
 // (y = L), so we attack up the screen and their goal is at y = 0. The opponent styles and distances below
 // are calibrated for football (68 x 105); a sport's pack says whether Test it is switched on for it.
 import { pack } from './sports/index.js';
-let W = 68, L = 105, CX = 34;
-const setSurface = sport => { const s = pack(sport).surface; W = s.W; L = s.L; CX = W / 2; };
 import { esc } from './util.js';
+let W = 68, L = 105, CX = 34;
 
 export const STYLES = {
   high: { lab: 'High press', says: 'Front line presses the keeper and centre-backs, midfield jumps', shape: '4-3-3', D: 34, F: 82, tight: .8, leash: 16, press: () => true, second: true },
@@ -19,22 +18,57 @@ export const SHARP = {
   sharp: { lab: 'Sharp', speed: 6.3, react: .3 },
   ruthless: { lab: 'Ruthless', speed: 7.2, react: .15 }
 };
+// Everything that depends on the sport: distances, thresholds and which rules run. Football's values are the
+// ones Test it was built with (unchanged); a pack can give its own as `tester` (futsal: sports/futsal.js).
+const FOOTBALL = {
+  styles: STYLES,
+  edge: 1.5,                     // nobody is placed closer than this to a touchline or goal line
+  pressGap: 2,                   // how close a presser gets to the ball
+  keeperY: 4,                    // where their keeper stands (from their goal line)
+  midY: 60,                      // the block drifts a little with the ball either side of this line
+  ballY: 9,                      // where the ball is taken to be, from our goal line, when none is drawn
+  drawnMin: 6,                   // opponents drawn on the board before the board's shape is used
+  isGk: (lab, y, n) => lab === 'GK' || (n >= 6 && y < 8),   // their keeper, from the label or the position
+  ourKeeperZone: Infinity,       // our keeper is a keeper only this close to our goal line (futsal: out when playing out)
+  outR: 15,                      // "around the ball" radius for outnumbered
+  rest: { from: 78, back: 2, fwd: 3, spotDy: 8, spotEnd: 5 },   // rest defence: applies while the ball is above `from`
+  free: { near: 8.5, dmin: 8, dmax: 45, fwd: 5, pressed: 5, behind: 12 },   // a free player nobody plays
+  tight: 2.6,                    // receiving with an opponent this close
+  gap: true,                     // the football line-gap rule (defence to midfield)
+  slack: .05,                    // seconds late a defender can be and still count as arriving with the ball
+  tdp: 0                         // decimals shown on times (0 = one: futsal's short passes need two)
+};
+const paramsFor = sport => ({ ...FOOTBALL, ...(pack(sport).tester || {}) });
+let cur = FOOTBALL;
+const setSurface = sport => { const s = pack(sport).surface; W = s.W; L = s.L; CX = W / 2; cur = paramsFor(sport); };
+// The opponent styles for a team's sport (football's STYLES unless its pack has its own).
+export const stylesFor = sport => paramsFor(sport).styles;
+
 const FRAME_SECS = 3;          // time between frames when the opponent moves
 const ballSpeed = L => Math.min(19, 11 + L * .18);   // m/s: short passes firm, long ones driven
 const REACH = 1.1;             // a stretched leg
-const PRESS_GAP = 2;           // how close a presser gets to the ball
 
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const clampX = x => Math.max(1.5, Math.min(66.5, x));
-const clampY = y => Math.max(1.5, Math.min(103.5, y));
+const clampX = x => Math.max(cur.edge, Math.min(W - cur.edge, x));
+const clampY = y => Math.max(cur.edge, Math.min(L - cur.edge, y));
 const r1 = n => Math.round(n * 10) / 10;
+const tm = n => cur.tdp ? Math.round(n * 100) / 100 : r1(n);
 
 // The opposition file of a match ("How they press", "Shape") as a style for the test.
-export function styleFromMatch(m) {
+export function styleFromMatch(m, sport = null) {
+  if (pack(sport).tester) return styleFromMatchFor(m, sport);
   const t = (m && m.tags) || {};
   const style = t.press === 'low block' ? 'low' : t.press === 'mid block' ? 'mid' : t.press ? 'high' : 'mid';
   const f = t.formation === '4-5-1' ? '4-5-1 low block' : pack().oppShapes[t.formation] ? t.formation : '';
   return { style, shape: f, sharp: t.press === 'individual/unorganised' ? 'steady' : 'sharp' };
+}
+
+// A futsal opposition file ("How they press", "Shape", "How they mark", "Fly keeper") as a style for the test.
+function styleFromMatchFor(m, sport) {
+  const t = (m && m.tags) || {}; const P = pack(sport);
+  const style = t.press === 'full-pitch press' ? 'high' : t.press === 'low block' ? 'low' : t.press === 'mid block' ? 'mid' : t.marking === 'player-to-player' ? 'man' : t.fly === 'use it a lot' ? 'fly' : 'mid';
+  const f = ({ '3-1': '3-1', '4-0': '4-0', '2-2': 'Box (2-2)' })[t.formation] || '';
+  return { style, shape: P.oppShapes[f] ? f : '', sharp: 'sharp' };
 }
 
 // Our side in one frame: players, who has the ball, the passes drawn.
@@ -42,12 +76,17 @@ function readFrame(f, players) {
   const us = (f.items || []).filter(i => i.kind === 'us' || i.kind === 'att' || i.kind === 'gk').map(i => {
     const p = players[i.pid] || {};
     const role = p.pos || i.role || (i.kind === 'gk' ? 'GK' : '');
-    return { id: i.id, x: i.x, y: i.y, role, gk: role === 'GK' || i.kind === 'gk', num: p.num != null && p.num !== '' ? String(p.num) : (i.label || role || '?'), name: p.short || p.name || '' };
+    return { id: i.id, x: i.x, y: i.y, role, gk: (role === 'GK' || i.kind === 'gk') && i.y > L - cur.ourKeeperZone, num: p.num != null && p.num !== '' ? String(p.num) : (i.label || role || '?'), hasNum: p.num != null && p.num !== '', name: p.short || p.name || '' };
   });
+  // Futsal has two alas and sometimes two of another role: with no shirt numbers, tell them apart by side.
+  if (cur.dupRole) {
+    const g = new Map(); us.forEach(p => { if (!p.hasNum) { if (!g.has(p.num)) g.set(p.num, []); g.get(p.num).push(p); } });
+    g.forEach((ps, k) => { if (ps.length > 1) ps.slice().sort((a, b) => a.x - b.x).forEach((p, i) => { p.num = ps.length === 2 ? (i ? 'Right ' : 'Left ') + k : k + ' ' + (i + 1); }); });
+  }
   const ballIt = (f.items || []).find(i => i.kind === 'ball');
   let carrier = null;
   if (ballIt) { carrier = us.slice().sort((a, b) => d2(a, ballIt) - d2(b, ballIt))[0] || null; if (carrier && d2(carrier, ballIt) > 3.5) carrier = null; }
-  const ball = ballIt ? { x: ballIt.x, y: ballIt.y } : carrier ? { x: carrier.x, y: carrier.y } : { x: CX, y: L - 9 };
+  const ball = ballIt ? { x: ballIt.x, y: ballIt.y } : carrier ? { x: carrier.x, y: carrier.y } : { x: CX, y: L - cur.ballY };
   const passes = (f.arrows || []).filter(a => (a.style || 'pass') === 'pass').map(a => {
     const from = us.slice().sort((p, q) => d2(p, { x: a.x1, y: a.y1 }) - d2(q, { x: a.x1, y: a.y1 }))[0];
     const to = us.filter(p => p !== from).sort((p, q) => d2(p, { x: a.x2, y: a.y2 }) - d2(q, { x: a.x2, y: a.y2 }))[0];
@@ -58,13 +97,13 @@ function readFrame(f, players) {
 
 // Where each of their players wants to be, given the ball and our players.
 function targets(st, base, fr, prev) {
-  const S = STYLES[st.style]; const { ball, us } = fr;
+  const S = cur.styles[st.style]; const { ball, us } = fr;
   const out = outfield(us);
   // The block: shifted towards the ball and squeezed narrow around it.
   const block = base.map(o => {
-    if (o.gk) return { ...o, x: CX + (ball.x - CX) * .15, y: 4 };
+    if (o.gk) return { ...o, x: CX + (ball.x - CX) * .15, y: cur.keeperY };
     let x = o.bx + (ball.x - CX) * .35; x = ball.x + (x - ball.x) * .85;
-    const y = S.D + (o.by - 17) * (S.F - S.D) / (73 - 17) + (st.style === 'high' ? 0 : (ball.y - 60) * .15);
+    const y = S.D + (o.by - 17) * (S.F - S.D) / (73 - 17) + (st.style === 'high' ? 0 : (ball.y - cur.midY) * .15);
     return { ...o, x: clampX(x), y: clampY(y) };
   });
   const free = block.filter(o => !o.gk);
@@ -76,7 +115,7 @@ function targets(st, base, fr, prev) {
     // Come in on the side that cuts the pass back to the keeper.
     const gk = us.find(p => p.gk); let dir = gk && fr.carrier && !fr.carrier.gk ? { x: gk.x - ball.x, y: gk.y - ball.y } : { x: CX - ball.x, y: -1 };
     const n = Math.hypot(dir.x, dir.y) || 1;
-    job.set(p1, { x: clampX(ball.x + dir.x / n * PRESS_GAP), y: clampY(ball.y + dir.y / n * PRESS_GAP), press: true });
+    job.set(p1, { x: clampX(ball.x + dir.x / n * cur.pressGap), y: clampY(ball.y + dir.y / n * cur.pressGap), press: true });
     if (S.second) {
       // A second presser screens the nearest short pass.
       const opts = out.filter(p => p !== fr.carrier).sort((a, b) => d2(a, ball) - d2(b, ball));
@@ -106,12 +145,14 @@ const outfield = us => us.filter(p => !p.gk);
 // Their starting eleven: the shape drawn on the board if there is one, else the style's shape.
 function baseShape(f, st) {
   const drawn = (f.items || []).filter(i => i.kind === 'opp' || i.kind === 'def');
-  const OS = pack(st.sport).oppShapes; const shape = OS[st.shape] || OS[STYLES[st.style].shape];
-  const src = drawn.length >= 6 ? drawn.map((i, k) => ({ lab: i.label || String(k + 1), x: i.x, y: i.y }))
+  const OS = pack(st.sport).oppShapes; const shape = OS[st.shape] || OS[cur.styles[st.style].shape];
+  const src = drawn.length >= cur.drawnMin ? drawn.map((i, k) => ({ lab: i.label || String(k + 1), x: i.x, y: i.y }))
     : shape.map(([lab, x, y]) => ({ lab, x: W - x, y: L - y }));
   // Positions in their own shape's terms (their back line at 17, forwards at 73) for moving the block.
-  const ys = src.filter(o => o.lab !== 'GK').map(o => o.y); const lo = Math.min(...ys), hi = Math.max(...ys);
-  return src.map((o, i) => ({ id: 'x' + i, lab: o.lab, gk: o.lab === 'GK' || (drawn.length >= 6 && o.y < 8), bx: o.x, by: hi > lo ? 17 + (o.y - lo) * (73 - 17) / (hi - lo) : 45 }));
+  const n = drawn.length; const keeper = o => cur.isGk(o.lab, o.y, n);
+  // Football: any label GK is excluded. Futsal: a keeper who has come out to play is one of their outfield five.
+  const ys = src.filter(o => cur.fly ? !keeper(o) : o.lab !== 'GK').map(o => o.y); const lo = Math.min(...ys), hi = Math.max(...ys);
+  return src.map((o, i) => ({ id: 'x' + i, lab: o.lab, gk: keeper(o), bx: o.x, by: hi > lo ? 17 + (o.y - lo) * (73 - 17) / (hi - lo) : 45 }));
 }
 
 export function simulate(board, players, st) {
@@ -148,7 +189,7 @@ function check(F, sp, out) {
       let margin = tBall - tThem;
       // Near the end of the pass the receiver can step in to meet it: they only win it if they get there first.
       if (to && s / L > .7) margin = Math.min(margin, (.15 + d2(to, P) / 6.5) - tThem);
-      if (margin > -0.05 && (!best || margin > best.margin)) best = { o, P, off: r1(off), tBall: r1(tBall), tThem: r1(tThem), margin, end: s / L > .85 };
+      if (margin > -cur.slack && (!best || margin > best.margin)) best = { o, P, off: r1(off), tBall: tm(tBall), tThem: tm(tThem), margin, end: s / L > .85 };
     });
     return best;
   };
@@ -163,19 +204,19 @@ function check(F, sp, out) {
       who: { us: [[p.from && p.from.id, 'passes'], [p.to && p.to.id, 'receives']].filter(w => w[0]), them: [[hit.o.id, 'gets there first']], spot: hit.P, spotLab: hit.end ? '' : 'Cut out here' } });
     else if (p.to) {
       const near = them.slice().sort((a, b) => d2(a, p.to) - d2(b, p.to))[0];
-      if (near && d2(near, p.to) < 2.6) out.push({ key: 'recv:' + p.to.id, type: 'recv', sev: 'look', frame: k, score: 5,
+      if (near && d2(near, p.to) < cur.tight) out.push({ key: 'recv:' + p.to.id, type: 'recv', sev: 'look', frame: k, score: 5,
         title: `Your ${usName(p.to)} receives with their ${near.lab} tight`, measure: `${r1(d2(near, p.to))} m away when the ball arrives · no time to turn`,
         q: `How does ${usName(p.to)} get half a yard first: a check away, receiving on the half-turn, or a different target?`, draw: { kind: 'tight', p: p.to.id, o: near.id },
         who: { us: [[p.to.id, 'receives']], them: [[near.id, `${r1(d2(near, p.to))} m away`]], spot: p.to } });
     }
   });
   // 2. A free player nobody plays.
-  const pressed = fr.carrier && them.some(o => d2(o, fr.carrier) < 5);
+  const pressed = fr.carrier && them.some(o => d2(o, fr.carrier) < cur.free.pressed);
   if (fr.carrier) {
     const cand = us.filter(p => !p.gk && p !== fr.carrier && !targetsPlayed.has(p.id)).map(p => {
       const near = Math.min(...them.map(o => d2(o, p))); const dist = d2(fr.carrier, p);
       return { p, near, dist, open: !lane(fr.carrier, p) };
-    }).filter(c => c.near >= 8.5 && c.open && c.dist >= 8 && c.dist <= 45 && (c.p.y < fr.carrier.y - 5 || (pressed && c.p.y <= fr.carrier.y + 12))).sort((a, b) => (a.p.y - b.p.y) - (a.near - b.near) * 2);
+    }).filter(c => c.near >= cur.free.near && c.open && c.dist >= cur.free.dmin && c.dist <= cur.free.dmax && (c.p.y < fr.carrier.y - cur.free.fwd || (pressed && c.p.y <= fr.carrier.y + cur.free.behind))).sort((a, b) => (a.p.y - b.p.y) - (a.near - b.near) * 2);
     const c = cand[0];
     if (c) out.push({ key: 'free:' + c.p.id, type: 'free', sev: 'look', frame: k, score: 4 + c.near / 10,
       title: `Your ${usName(c.p)} is free and nobody plays the pass`, measure: `Nearest opponent ${r1(c.near)} m away · the pass from ${usName(fr.carrier)} is on (${Math.round(c.dist)} m)`,
@@ -183,22 +224,23 @@ function check(F, sp, out) {
       who: { us: [[c.p.id, `free, ${Math.round(c.near)} m clear`], [fr.carrier.id, 'on the ball']], them: [], spot: c.p } });
   }
   // 3. Outnumbered around the ball.
-  const R = 15; const near = q => d2(q, ball) <= R; const ours = us.filter(near).length; const theirs = opp.filter(near).length;
+  const R = cur.outR; const near = q => d2(q, ball) <= R; const ours = us.filter(near).length; const theirs = opp.filter(near).length;
   if (theirs > ours && theirs >= 2) out.push({ key: 'out', type: 'out', sev: theirs - ours >= 2 ? 'serious' : 'look', frame: k, score: 6 + (theirs - ours) * 2,
     title: `Outnumbered around the ball: ${ours} v ${theirs}`, measure: `Everyone within ${R} m of the ball, keepers included`,
     q: 'Who can come closer to make it even, or should the ball go somewhere else first?', draw: { kind: 'zone', c: ball, r: R, lab: `${ours} v ${theirs}` },
     who: { us: us.filter(near).map(p => [p.id, '']), them: opp.filter(near).map(o => [o.id, '']), spot: ball } });
   // 4. Rest defence: if we lose it here, who's behind the ball?
-  if (ball.y < 78) {
-    const back = us.filter(p => !p.gk && p.y > ball.y + 2).length; const fwd = them.filter(o => o.y > ball.y - 3).length;
+  const RS = cur.rest; const empty = us.some(p => !p.gk && p.role === 'GK');   // our keeper is out playing: the goal is empty
+  if (ball.y < RS.from) {
+    const back = us.filter(p => !p.gk && p.y > ball.y + RS.back).length; const fwd = them.filter(o => o.y > ball.y - RS.fwd).length;
     if (fwd > back) out.push({ key: 'rest', type: 'rest', sev: back < fwd - 1 || back <= 1 ? 'serious' : 'look', frame: k, score: 7 + (fwd - back) * 2,
-      title: `If we lose it here: ${back} of ours v ${fwd} of theirs behind the ball`, measure: `Rest defence, our keeper not counted · ${Math.round(L - ball.y)} m to our goal`,
+      title: `If we lose it here: ${back} of ours v ${fwd} of theirs behind the ball`, measure: `Rest defence, ${empty ? 'our goal is empty' : 'our keeper not counted'} · ${Math.round(L - ball.y)} m to our goal`,
       q: 'Who stays back while we attack, and where do they stand?', draw: { kind: 'rest', y: ball.y, lab: `${back} v ${fwd} behind the ball` },
-      who: { us: us.filter(p => !p.gk && p.y > ball.y + 2).map(p => [p.id, '']), them: them.filter(o => o.y > ball.y - 3).map(o => [o.id, '']), spot: { x: CX, y: Math.min(100, ball.y + 8) } } });
+      who: { us: us.filter(p => !p.gk && p.y > ball.y + RS.back).map(p => [p.id, '']), them: them.filter(o => o.y > ball.y - RS.fwd).map(o => [o.id, '']), spot: { x: CX, y: Math.min(L - RS.spotEnd, ball.y + RS.spotDy) } } });
   }
   // 5. The gap between our defence and midfield.
   const of = us.filter(p => !p.gk).sort((a, b) => b.y - a.y);
-  if (of.length >= 8 && ball.y < 85) {
+  if (cur.gap && of.length >= 8 && ball.y < 85) {
     const D = of.slice(0, 4), M = of.slice(4, 7); const dy = D.reduce((s, p) => s + p.y, 0) / 4, my = M.reduce((s, p) => s + p.y, 0) / 3; const gap = dy - my;
     if (gap > 22) out.push({ key: 'gap', type: 'gap', sev: gap > 30 ? 'serious' : 'look', frame: k, score: 3 + (gap - 22) / 4,
       title: 'Big gap between your defence and midfield', measure: `${Math.round(gap)} m between the lines · aim for under 20 m`,
@@ -217,8 +259,8 @@ function merge(list) {
 // What goes on the pitch, in board coordinates. Two layers: under our players (their players and
 // shaded areas, so our numbers always show) and over them (lines, rings, the numbered markers).
 // focus: one finding alone, with everything else dimmed and the players involved labelled.
-export function overlaySvg(F, findings, { focus = null, t = 1, orient = 'v', sc = 2.6, numbers = null, sport = null } = {}) {
-  setSurface(sport);
+export function overlaySvg(F, findings, { focus = null, t = 1, orient = 'v', sc = null, numbers = null, sport = null } = {}) {
+  setSurface(sport); sc = sc || pack(sport).surface.sc;   // sized to the surface: 2.6 on the football pitch
   const H = orient === 'h';
   const rot = H ? ' rotate(-90)' : '';
   // A move in screen terms (right, down) as a move on the board.

@@ -96,7 +96,7 @@ const principle = () => ({
     st('**Status.** It starts as **Draft**. When you are happy with it in your own words, tap **Agreed**. That needs a title, and it saves version 1.', '[data-act="status"][data-arg="agreed"]'),
     st('**Principle**: the title. Short enough that a player can remember it.', 'title'),
     st('**Why**: what it means and why you do it.', 'why'),
-    st('**When**: the trigger or cue that tells players it is on. For example, “keeper has it in their hands and their front two are split”.', 'trigger'),
+    st(`**When**: the trigger or cue that tells players it is on. For example, ${FZ() ? '“our keeper has it and their pivot presses our fixo”' : '“keeper has it in their hands and their front two are split”'}.`, 'trigger'),
     st('**If it’s not on**: what you do instead. A principle with no answer to “and if not?” is a hope.', 'ifNot'),
     st('**Principles of play** are the course words (penetration, support, width, delay, cover and so on). Tap the ones this principle expresses. Drills and sessions are then read in the same language.', '[data-act="pop"]'),
     st('**Picture**: pick a board that shows it, then tap **Open the board**. A principle with no picture gets a question in the Model check.', 'boardId'),
@@ -108,7 +108,7 @@ const principle = () => ({
 });
 
 /* ------------------------------------------------------------ Board list */
-const board = () => ({
+const board = params => ({
   title: 'A board',
   purpose: 'Draw a shape or a move and play it through frame by frame. Each frame is one moment; the next frame is what happens next.',
   loop: `Boards support the whole loop: ${LOOP}. Attach them to a match plan or a principle so the picture travels with it.`,
@@ -129,6 +129,11 @@ const board = () => ({
     st('**Tap a player** to open the inspector. You can **Swap for** another player from the squad (it changes every frame of the board), or **Take off the pitch**. Opponents and labels have a text box for their number or words.', '#insp'),
     st('The **bench chips** under the inspector (“Not on the pitch · tap to bring on”) are squad players who are not in this frame. Tap one to put them on.', '#insp'),
     st('**Image** saves the pitch as a picture, **Print** prints every frame, and **Link** makes a private staff link (it needs cloud sync).', '[data-act="png"]'),
+    ...((b => b && b.type === 'setpiece' ? [
+      st('**Routine** (set-piece boards): the number, name, type, side, the **call** you shout, and the **taker**. These are what the Set pieces list and the bench sheet show. The taker is a squad player, or “Player N” if you have not picked one.', '#routine'),
+      st(`**Everyone’s job** is one line per player on frame 1: what they do on this routine. A player with a link sees their own line on their page. Untick **Add to bench sheet** to leave the routine off the bench sheet.`, '#rJobs'),
+      ...(FZ() ? [st('**For position** (Board settings) ties a board to one position, so only players in that position see it on their page.', '#bPos')] : [])
+    ] : [])(params && S.get(params[0]))),
     st('**Show on player pages** is in **Board settings** at the bottom. When it is ticked, players with a link can see this board on their page (the “Boards marked show on player pages” tick in Squad must be on too). It sends every frame’s coaching notes and names every player on the board, so write the notes for the players, not about them. Tap **Update player pages** (on a match plan) or **Update all** (in Squad) to send changes.', '#bSP')
   ]
 });
@@ -264,7 +269,7 @@ const drill = () => ({
     st('**Name**, **Practice type**, **Area**, **Players** and **Minutes**. Area sets the real size of the pitch drawing; choose **Custom** for your own width and length.', 'name'),
     st(`**Practice type** matters: Skill (opposed), Small-sided game, Phase of play, Functional and ${FZ() ? 'Game (5v5)' : 'Game (11v11)'} count as opposed, and the last four count as game-like. The Drill check asks different questions depending on the type.`, 'type'),
     st('**Area**: pick a standard area or Custom. The check works out the space per player from it.', '#area'),
-    st('The **kit palette** is the strip of buttons above the diagram: **Move**, then the kit (**Disc**, **Cone**, **Mannequin**, **Pole**, **Hurdle**, **Ladder**, **Mini goal**, **Goal**, **Ball**, **Attacker**, **Defender**, **Neutral**, **Keeper**, **Coach**, **Zone**, **Label**) and the arrows **Pass**, **Run**, **Dribble**, **Press**. Pick an item, then tap the area to place it. Pick **Move** to drag things around.', '[aria-label="Kit"]'),
+    st(`The **kit palette** is the strip of buttons above the diagram: **Move**, then the kit (${FZ() ? '**Disc**, **Cone**, **Mannequin**, **Pole**, **Mini goal**, **Goal (3 m)**, **Ball**, **Attacker**, **Defender**, **Neutral**, **Keeper**, **Coach**, **Zone**, **Label**' : '**Disc**, **Cone**, **Mannequin**, **Pole**, **Hurdle**, **Ladder**, **Mini goal**, **Goal**, **Ball**, **Attacker**, **Defender**, **Neutral**, **Keeper**, **Coach**, **Zone**, **Label**'}) and the arrows **Pass**, **Run**, **Dribble**, **Press**. Pick an item, then tap the area to place it. Pick **Move** to drag things around.`, '[aria-label="Kit"]'),
     st('The **Colour** circles set the colour of the next disc or cone you place. Tap one while a disc or cone is selected to recolour it.', '[data-col]'),
     st('The **diagram**: tap an item to select it and change its text, turn it, copy it or remove it (the box under the buttons). Pick an arrow tool and drag to draw. **Undo**, **Clear arrows**, **Zoom**, **Image** and **Print** are under the diagram.', '#dc'),
     st('**Objective**: what the players will be better at by the end. Write it as that, not as what they will do.', 'objective'),
@@ -530,7 +535,10 @@ const test = () => ({
   loop: `Use it while you plan, before the session: ${LOOP}. What it finds is something to coach, and your answers stay with the board.`,
   steps: [
     st('**The frames** run along the top. A red dot means a serious problem in that frame, a grey dot something worth a look. Tap a frame to see the opponent move into it. **Play** runs them all.', '#tFrames'),
-    st('**Their players** are the red squares. With a high press their nearest player presses the ball from the side that cuts the pass back to the keeper, and a second screens the nearest short pass. In a mid or low block they hold their lines and shift across to the ball. Man-marking puts their 10 on your 6 wherever they go. If you put opponents on the board yourself, those are where they start.', '#tPitchWrap'),
+    FZ()
+      ? st('**Their players** are the red squares: four outfield and a keeper. With a full-pitch press their nearest player presses the ball from the side that cuts the pass back to the keeper, and a second screens the nearest short pass. In a mid-block or low block they hold their shape and shift across to the ball. Player-to-player has each of them follow one of yours. The flying keeper style plays their keeper out as a fifth outfield player, so their goal is empty. If you put opponents on the board yourself, those are where they start.', '#tPitchWrap')
+      : st('**Their players** are the red squares. With a high press their nearest player presses the ball from the side that cuts the pass back to the keeper, and a second screens the nearest short pass. In a mid or low block they hold their lines and shift across to the ball. Man-marking puts their 10 on your 6 wherever they go. If you put opponents on the board yourself, those are where they start.', '#tPitchWrap'),
+    ...(FZ() ? [st('**These are estimates.** Futsal has no published figures for how fast a defender closes or how far apart a defence stands, so the distances here (how close they press, how far they follow, how near counts as tight) are our own estimates, scaled to the 20 by 40 court and checked against the plays in this app. The times and distances shown for each finding are worked out from them, so treat a finding as a question to ask, not a fact about your opponent. If your keeper has moved up the court on the board (a power play), the rest-defence check counts your goal as empty.', '.tband')] : []),
     st('**On the pitch**: a red line and cross is a pass they get to first, a green ring is a free player nobody plays, an orange ring is someone receiving with an opponent on them, and shading is where you are outnumbered or exposed behind the ball.', '.tlegend'),
     st('**The numbers** at the top: serious problems, ones worth a look, frames with no serious problem, and how many of your drawn passes are on.', '.tband'),
     st('**Findings**, most dangerous first. Each one gives the measurement behind it, for example how far their player is from the line of the pass and how long they need to get there against how long the ball takes. **Show me** plays that moment with only that problem marked.', '#tFindings'),
@@ -560,7 +568,58 @@ const join = () => ({
   steps: [st('Check the team and the role, then tap **Join**. If the invite is for another email address, sign out and open the link again.')]
 });
 
-const GUIDES = { test, staff, join, mtemplates, ideas, idea, home, teamhome, sketch, training, matches, analysis, model, principle, board, block, drill, session, match, review, squad, player, pathway, logbook, teams, team, cloud: cloudGuide, more };
+
+/* ------------------------------------------------------------ Set pieces */
+// The four-second rules are quoted from the FIFA Futsal Laws of the Game 2025-26 (Laws 13, 15, 16 and 17).
+const setpieces = () => ({
+  title: 'Set pieces',
+  purpose: 'Your restarts as routines: each has a number, a call, a taker and a job for every player, drawn on the board and shown to the players it concerns.',
+  loop: `Set pieces are part of the game model and the match plan: ${LOOP}.`,
+  steps: [
+    st('**Attacking** and **Defending** switch the list. The chips under them narrow it to one kind of restart: ' + (FZ() ? 'kick-ins, corners, free kicks, 10 m and penalties, kick-offs' : 'corners, free kicks, throw-ins, penalties') + '.', '#spSide'),
+    st('**Our routines** are numbered. Each row shows the type, the call and the taker. Tap one to open it in the board editor.', when(T() && S.boards(T()).some(b => b.type === 'setpiece'), '#spList')),
+    st('**New routine** asks for a name, the type and which side it is for, then opens the board with your team on it. Frame 1 is the set-up, frame 2 the move, frame 3 the finish.', '#spNew'),
+    st('**Bench sheet** is one page of routines to print or hold up on the bench: a page for attacking, one for defending.', '#spBench'),
+    FZ() ? st('**From the library**: seven routines laid out in the FIFA Futsal Coaching Manual and the FIFA Technical Study Group report on the 2024 World Cup. **Copy** makes your own routine, numbered next, with the source’s diagram as frame 1, each player’s job where the source names one, and the source shown. The library version never changes.', '#spLib')
+      : st('**From the library** is empty for football for now. We only add a routine when a published coaching source lays out who does what, and the football sources checked so far describe routines in words without positions. Draw your own.', '#spNoLib'),
+    FZ() ? st('**Training them** links to the UEFA Futsal Coaching Manual set-play practices, for rehearsing the routines against changing marking.', '#spTrain') : undefined,
+    FZ() ? st('**The four-second rule** (FIFA Futsal Laws of the Game 2025-26). A kick-in (Law 15), a corner (Law 17) and a goal clearance (Law 16): “The ball must be put into play within four seconds of the team being ready to put the ball into play or the referee signalling that the team is ready to put it into play.” Too slow and a kick-in is “awarded to the opposing team”; a slow corner gives “a goal clearance … to the opposing team”; a slow goal clearance gives “an indirect free kick … to the opposing team”.') : undefined,
+    FZ() ? st('**Free kicks** (Law 13): “All free kicks must be taken within four seconds.” If not, “an indirect free kick is awarded to the opposing team from the place where the kick was to be taken”. Routines work inside that count, so the call comes before the taker is ready.') : undefined
+  ].filter(Boolean)
+});
+const roles = params => {
+  const uni = (params || [])[0] === 'UNI';
+  return FZ() ? {
+    title: 'Role cards',
+    purpose: 'One card for each futsal position (goalkeeper, fixo, ala, pivot), based on the England Football Pride DNA player resources: the attributes, the principles each position works on, and the practices that train it.',
+    loop: `Role cards feed the player pages and the set pieces: ${LOOP}.`,
+    steps: [
+      st('**The chips** along the top switch position. **Universal** is a player who has no role of their own and is held to the four pillars.', '#roleChips'),
+      st('**The Pride DNA** pillars sit at the top of every card. They are the England Football wording, marked as such.', '#pillars'),
+      st('**In our set pieces** lists the jobs your routines give that position, each linking to its board. **Practices** links to library practices that match the position’s themes. That match is our own editorial choice, so check it against what your players need.', uni ? undefined : '#rolePrac'),
+      uni ? undefined : st('**Edit for our team** writes the card in your own words. Your edits are saved as yours, and the original wording can be put back at any time.', '#roleEdit'),
+      uni ? undefined : st('**Show on player pages** puts this card on the page of every player in the position who has a link (the Squad option “Role card for their position” must be on too).', '#roleShare'),
+      st('**Source** names where the wording comes from, with a link to the page.', '#roleSrc')
+    ].filter(Boolean)
+  } : {
+    title: 'Role cards',
+    purpose: 'Role cards are written for futsal teams only, from the England Football futsal Pride DNA resources.',
+    loop: `Role cards sit beside the game model: ${LOOP}.`,
+    steps: [st('Your team plays football, so there is nothing to show here. Role cards appear for a futsal team under **Shape & roles**.')]
+  };
+};
+const bench = () => ({
+  title: 'Bench sheet',
+  purpose: 'The routines on your bench, one card each: number, type, the first frame of the diagram, the call and the taker.',
+  loop: `Used on match day, from the Match step: ${LOOP}.`,
+  steps: [
+    st('**Attacking** and **Defending** each print on their own page. The number in brackets is how many routines are on that page.', '#bnSide'),
+    st('A routine is on the sheet when **Add to bench sheet** is ticked in its Routine box. Untick it to leave it off.', when(T() && S.boards(T()).some(b => b.type === 'setpiece'), '#benchCards')),
+    st('**Print** opens the print window (it also saves as a PDF): one A4 page for attacking and one for defending. **Share** sends the list as text, with the calls, to WhatsApp or a message.', '#bnPrint')
+  ]
+});
+
+const GUIDES = { setpieces, bench, roles, test, staff, join, mtemplates, ideas, idea, home, teamhome, sketch, training, matches, analysis, model, principle, board, block, drill, session, match, review, squad, player, pathway, logbook, teams, team, cloud: cloudGuide, more };
 
 export function helpFor(routeName, params) {
   const g = GUIDES[routeName]; if (!g) return null;

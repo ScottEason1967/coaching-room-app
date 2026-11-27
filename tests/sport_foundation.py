@@ -56,9 +56,9 @@ async def local_checks(b):
             check('futsal board: a 20 x 40 m pitch with the futsal penalty area', fz['area'] and sorted([round(vb[2], 1), round(vb[3], 1)]) == [21.8, 43.0], fz)
             check('futsal board: five a side, keeper in our goal, ball near our keeper', len(us) == 5 and len(opp) == 5 and 'us:10,38' in us and any(i.startswith('ball:10,37') for i in items), items)
             check('futsal board: our pivot played as the pivot', await pg.evaluate(f"""import('./js/store.js').then(S => {{ const f = S.get('{bid}').frames[0]; const u = f.items.find(i => i.kind === 'us' && i.role === 'PIV'); return !!u && S.get(u.pid) && S.get(u.pid).name === 'Joe Eason'; }})"""))
-            check('futsal board: no Test it yet (calibrated for football)', await pg.locator('#testB').count() == 0)
+            check('futsal board: has Test it (switched on for futsal in the next stage, package D)', await pg.locator('#testB').count() == 1)
             await go(pg, '#/test/' + bid)
-            check('Test it on a futsal board says it is coming', await pg.locator('#testOff').count() == 1)
+            check('Test it on a futsal board opens (no longer the coming-soon notice)', await pg.locator('#testOff').count() == 0)
             # Drill in a futsal team
             d = await pg.evaluate("""async () => { const D = await import('./js/views/drill.js'); const d = D.newDrill(); return { sport: d.sport, w: d.w, h: d.h, id: d.id }; }""")
             await go(pg, '#/drill/' + d['id'])

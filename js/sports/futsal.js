@@ -143,5 +143,38 @@ export default {
   // Colours that read on a light timber floor (white arrows and yellow runs vanish on it).
   phases: ['ip', 'op', 'ta', 'td', 'sp', 'pp', 'pk'], starterPrinciples: STARTERS, style: STYLE, examples: EXAMPLES, roleNames: true,
   theme: { bg: '#C99B63', line: LC, courtA: COURT_A, courtB: COURT_B, opp: '#2B2F38', arrows: { pass: '#1B1F27', run: '#0B3FB5', dribble: '#7A3FD1', press: '#B0178F' } },
-  testIt: false          // Test it is calibrated for football; futsal follows in a later phase
+  // Set-piece types for the Set pieces screen (id, chip label, singular).
+  setPieceTypes: [['kickin', 'Kick-ins', 'Kick-in'], ['corner', 'Corners', 'Corner'], ['freekick', 'Free kicks', 'Free kick'], ['tenm', '10 m and penalties', '10 m or penalty'], ['kickoff', 'Kick-offs', 'Kick-off']],
+  testIt: true,
+  // Test it for futsal. Every number here is an ESTIMATE, scaled from football's by pitch size (20 x 40 against
+  // 68 x 105) or by the size of a player, then checked against known plays. Nothing is a published measurement.
+  // Styles are the defences in the England Football and FIFA material used elsewhere in this app: a full-pitch
+  // press, a mid-block, a low block, player-to-player marking and the flying keeper. D and F are how far from
+  // their own goal their deepest and highest players stand (metres); leash is how far one follows a player.
+  tester: {
+    fly: true,
+    dupRole: true,
+    styles: {
+      high: { lab: 'Full-pitch press', says: 'Press the keeper and the fixo high, the others jump on the first pass', shape: 'Full-pitch press', D: 14, F: 31, tight: .8, leash: 7, press: () => true, second: true },
+      mid: { lab: 'Mid-block', says: 'Wait around halfway, press when the ball comes forward or goes wide', shape: 'Half-pitch press', D: 7, F: 21, tight: .55, leash: 5, press: b => b.y < 24 || b.x < 4.5 || b.x > 15.5 },
+      low: { lab: 'Low block', says: 'Four behind the ball, protect the area', shape: 'Low block (4-0)', D: 4, F: 14, tight: .45, leash: 4, press: b => b.y < 14 },
+      man: { lab: 'Player-to-player', says: 'Each player follows an opponent all over the court', shape: 'Box (2-2)', D: 9, F: 28, tight: .9, leash: 14, press: b => b.y < 28 },
+      fly: { lab: 'Flying keeper (4 v 5)', says: 'Their keeper plays out as a fifth outfield player, so their goal is empty', shape: 'Flying keeper (4 v 5)', D: 12, F: 30, tight: .6, leash: 8, press: b => b.y < 30 }
+    },
+    edge: .8,                    // nobody stands closer than this to a line
+    pressGap: 1.5,               // how close a presser gets to the ball
+    keeperY: 1.5,                // their keeper, from their goal line
+    midY: 23,                    // the block drifts a little with the ball either side of this line
+    ballY: 4,                    // where the ball is taken to be when none is drawn
+    drawnMin: 4,                 // opponents drawn on the board before the board's shape is used
+    isGk: (lab, y, n) => (lab === 'GK' && y < 8) || (n >= 4 && y < 2.5),   // a GK label out on the court is a flying keeper
+    ourKeeperZone: 10,           // our keeper is only a keeper in our goal area; further out they are playing
+    outR: 6,                     // "around the ball" radius for outnumbered
+    rest: { from: 30, back: 1, fwd: 1.5, spotDy: 3, spotEnd: 3 },
+    free: { near: 3.5, dmin: 3.5, dmax: 18, fwd: 2, pressed: 2.5, behind: 5 },
+    tight: 1.6,                  // receiving with an opponent this close
+    slack: 0,                    // they must arrive no later than the ball, so the two times shown never disagree
+    tdp: 2,                      // passes are short, so times are shown to 0.01 s
+    gap: false                   // the football line-gap rule does not apply to four outfield players
+  }
 };

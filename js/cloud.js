@@ -101,6 +101,9 @@ async function push() {
   for (let i = 0; i < recs.length; i += 200) {
     const chunk = recs.slice(i, i + 200);
     const t = Date.now();
+    // What is being sent, copied now: the coach can keep editing while the upload is on its way, and
+    // those newer edits are not a clash with anyone (they go up on the next sync).
+    const sent = new Map(chunk.map(r => [r.id, { upd: r.upd, f: { ...(r._f || {}) }, pend: store.pendOf(r.id) }]));
     let back = await upsert(chunk);
     // One record the rules refuse (a viewer's edit, a team you were taken off) must not hold up the
     // rest: send them one at a time and keep each refused edit under Cloud sync.
@@ -110,16 +113,18 @@ async function push() {
       back = { data: ok, error: null };
     }
     if (back.error) throw back.error;
-    chunk.forEach(r => pushed.set(r.id === 'coach' ? 'coach:' + user.id : r.id, { upd: r.upd, t }));
+    chunk.forEach(r => pushed.set(r.id === 'coach' ? 'coach:' + user.id : r.id, { upd: sent.get(r.id).upd, t }));
     // A field this device changed that someone else changed more recently: theirs is kept, and
     // what was written here is saved under Cloud sync rather than lost.
     const got = new Map((back.data || []).map(x => [x.id, x]));
     chunk.forEach(r => {
-      const x = got.get(r.id === 'coach' ? 'coach:' + user.id : r.id); if (!x || !r._f) return;
+      const x = got.get(r.id === 'coach' ? 'coach:' + user.id : r.id), sn = sent.get(r.id); if (!x || !sn || !r._f) return;
       const f = (x.data && x.data._f) || {};
-      if (store.pendOf(r.id).some(p => f[p] !== r._f[p])) store.noteRejected(r);
+      if (sn.pend.some(p => (f[p] || '') > (sn.f[p] || ''))) store.noteRejected(r);
     });
-    store.clearDirty(chunk.map(r => ({ id: r.id, upd: r.upd })));
+    // Only marked as sent if not edited again while the upload was on its way (comparing with the time
+    // it had when sent; the record itself may already carry a newer one).
+    store.clearDirty(chunk.map(r => ({ id: r.id, upd: sent.get(r.id).upd })));
     // What comes back is the merged record: other coaches' fields plus this device's.
     if (Array.isArray(back.data) && back.data.length) store.applyRemote(back.data, user.id);
   }
