@@ -30,12 +30,12 @@ export function routineLine(b, T = b.team) {
 }
 
 // One row per player on the first frame. Key: the player's id, else the number on the token, else the role.
-export const jobKey = it => it.pid || it.label || it.role || it.id;
+export const jobKey = it => it.pid || it.label || it.jobSlot || it.role || it.id;
 export function jobRows(b) {
   const pm = S.playerMap(b.team); const f = (b.frames || [])[0]; if (!f) return [];
   return f.items.filter(i => i.kind === 'us').map(i => {
     const p = i.pid ? pm[i.pid] : null;
-    return { key: jobKey(i), num: p ? p.num : (i.label || ''), pos: p ? p.pos : (i.role || ''), name: p ? (p.short || p.name) : '', pid: i.pid || '' };
+    return { key: jobKey(i), num: p ? p.num : (i.label || i.slotNumber || ''), pos: p ? p.pos : (i.role || ''), name: p ? (p.short || p.name) : '', pid: i.pid || '' };
   });
 }
 // The jobs one player has in the team's routines (for role cards and player pages).
@@ -60,32 +60,28 @@ export const training = (sport, side) => ((sportId(sport) === 'futsal') ? (SET_P
 
 // Turns a library routine into the team's own set-piece board. The library item is never changed.
 // Drill coordinates are a half pitch attacking the goal at the top; the board is the same way up, so
-// they carry over as they are. Attackers become our players: a squad player where the source names a
-// position (meta.roles) and the squad has one, else a numbered token. Defenders become opponents.
+// Copy the source positions and jobs. Coaches choose the players on the board.
 export function copyRoutine(T, tpl, meta) {
-  const team = S.get(T); const P = pack(team); const { W, L } = P.surface;
-  const squad = S.players(T); const used = new Set();
-  const pick = pos => squad.find(p => !used.has(p.id) && (p.pos === pos || p.pos2 === pos));
+  const team = S.get(T); const P = pack(team); const { L } = P.surface;
   const src = tpl.items(); const items = []; let oi = 0;
   src.forEach(it => {
     const id = uid();
     if (it.kind === 'att') {
-      const role = (meta.roles || {})[it.label] || ''; const p = role ? pick(role) : null; if (p) used.add(p.id);
-      items.push(p ? { id, kind: 'us', pid: p.id, role, label: it.label || '', x: it.x, y: it.y } : { id, kind: 'us', pid: null, role, label: it.label || '', x: it.x, y: it.y });
+      const role = (meta.roles || {})[it.label] || '';
+      items.push({id,kind:'us',pid:null,role,label:it.label || '',x:it.x,y:it.y});
     } else if (it.kind === 'def') items.push({ id, kind: 'opp', label: String(++oi), x: it.x, y: it.y });
     else if (it.kind === 'gk') items.push({ id, kind: 'opp', label: 'GK', x: it.x, y: it.y });
     else if (it.kind === 'ball') items.push({ id: 'b', kind: 'ball', x: it.x, y: it.y });
   });
   // Our own keeper, so the board shows a full team.
-  const gk = squad.find(p => !used.has(p.id) && p.pos === P.keeper);
-  items.push({ id: uid(), kind: 'us', pid: gk ? gk.id : null, role: P.keeper, x: P.surface.ball[0], y: L - 1.6 });
+  items.push({ id: uid(), kind: 'us', pid:null, role: P.keeper, x: P.surface.ball[0], y: L - 1.6 });
   const arrows = (tpl.arrows ? tpl.arrows() : []).map(a => ({ ...clone(a), id: uid() }));
   const notes = [tpl.how, tpl.prog].filter(Boolean).join('\n\n');
   const jobs = {}; Object.entries(meta.jobs || {}).forEach(([n, j]) => {
     const it = items.find(i => i.kind === 'us' && i.label === n); if (it) jobs[jobKey(it)] = j;
   });
   const b = S.create('board', T, {
-    name: (n => n.charAt(0).toUpperCase() + n.slice(1))(tpl.name.replace(/^(Kick-in|Corner|Free kick): /, '')), type: 'setpiece', sharePlayers: true, bench: true,
+    name: (n => n.charAt(0).toUpperCase() + n.slice(1))(tpl.name.replace(/^(Kick-in|Corner|Free kick): /, '')), type: 'setpiece', sharePlayers: false, bench: true,
     spNum: nextNum(T), spKind: meta.kind, spSide: 'att', spCall: '', spTaker: meta.taker ? 'Player ' + meta.taker : '', spJobs: jobs,
     src: { ...tpl.src }, fromLib: tpl.id,
     frames: [{ id: uid(), name: 'Setup', phase: 'sp', notes, items, arrows, oppShape: '' }]

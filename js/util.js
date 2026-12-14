@@ -102,6 +102,7 @@ export function toast(msg, ms = 2400) {
 /* ---------- Bottom sheet / dialog ---------- */
 export function sheet(html, { onClose, wide } = {}) {
   closeSheet();
+  document.getElementById('toast')?.classList.remove('show');
   const s = document.createElement('div'); s.className = 'scrim'; s.id = 'scrim';
   s.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" ${wide ? 'style="max-width:900px"' : ''}>${html}</div>`;
   s.addEventListener('click', e => { if (e.target === s) closeSheet(); });

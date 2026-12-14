@@ -1,4 +1,5 @@
 // Drill designer: real kit on a real-sized area, objective, principle links per team, four corners, STEP.
+import { assignPlayer, drillPerson, roleName } from '../assignment.js';
 import * as S from '../store.js';
 import { PHASES, PHASE_KEYS, phaseKeys, DRILL_TYPES, drillTypes, INTERVENTIONS, CORNERS, DIRECTION } from '../store.js';
 import { esc, icon, uid, clone, bindFields, actions, debounce, confirmSheet, toast, sheet, closeSheet, shareFile, fmtD } from '../util.js';
@@ -30,7 +31,7 @@ export default function drillView(el, [id, fromSession], ctx) {
   // Opened from a session plan (#/drill/<id>/<sessionId>): Back returns to that session, not the library.
   const back = fromSession && S.get(fromSession) ? '#/session/' + fromSession : (S.get(id) || {}).sketch ? '#/sketch' : '#/training/drills';
   if (!d) { ctx.setTop({ back, title: 'Drill' }); el.innerHTML = '<div class="empty">This drill has been deleted.</div>'; return; }
-  const t = S.team(); const T = t.id;
+  const t = S.team(); const T = t.id; const pm=S.playerMap(T);
   d.links ||= {}; d.corners ||= {}; d.interventions ||= []; d.items ||= []; d.arrows ||= [];
   ctx.setTop({ back, title: d.name || 'Drill', sub: d.type });
   const KIT = (d.sport && pack(d.sport).kit) || KIT_FB;
@@ -56,6 +57,7 @@ export default function drillView(el, [id, fromSession], ctx) {
     <div class="toolrail" role="toolbar" aria-label="Kit">${['select', ...KIT, 'arrow:pass', 'arrow:run', 'arrow:dribble', 'arrow:press'].map(k => `<button class="tool" data-tool="${k}">${kitIcon(k)}<span>${k === 'select' ? 'Move' : k.startsWith('arrow:') ? ARROWS[k.slice(6)].lab : EQUIP[k].lab}</span></button>`).join('')}</div>
     <div class="row" style="gap:5px"><span class="tiny muted">Colour</span>${CONE_COLOURS.map(c => `<button class="chip ${c === colour ? 'on' : ''}" data-col="${c}" aria-label="Colour" style="width:34px;min-height:34px;padding:0;justify-content:center"><span style="width:16px;height:16px;border-radius:50%;background:${c};border:1px solid rgba(0,0,0,.4)"></span></button>`).join('')}</div>
     <div class="pitchwrap" style="display:flex;justify-content:center;background:transparent"><svg class="pitch" id="dc" role="img" aria-label="Drill diagram"></svg></div>
+    <div id="drillAssignment" hidden></div>
     <div class="row" style="gap:8px"><button class="btn sm" data-act="undo" id="undoB" disabled>Undo</button><button class="btn sm" data-act="redo" id="redoB" disabled>Redo</button><button class="btn sm" data-act="clearArrows">Clear arrows</button><button class="btn sm" data-act="zoom" id="zoomB">Zoom</button><span id="panB" class="row" style="gap:4px;display:none"><button class="btn icon sm" data-act="pan" data-arg="-1,0" aria-label="Left">◀</button><button class="btn icon sm" data-act="pan" data-arg="0,-1" aria-label="Up">▲</button><button class="btn icon sm" data-act="pan" data-arg="0,1" aria-label="Down">▼</button><button class="btn icon sm" data-act="pan" data-arg="1,0" aria-label="Right">▶</button></span><div class="grow"></div><button class="btn sm" data-act="png">${icon('image')}Image</button><button class="btn sm" data-act="print">${icon('print')}Print</button></div>
     <div class="card stack tight" id="insp"></div>
 
@@ -97,7 +99,10 @@ export default function drillView(el, [id, fromSession], ctx) {
   const cv = new Canvas(svg, {
     model: () => d, size: () => [d.w, d.h], bg: () => areaBg(d.w, d.h, d.preset, d.sport), scale: () => drillScale(d.w, d.h),
     viewBox: () => `-2 -2 ${d.w + 4} ${d.h + 4}`,
-    drawItem: (it, sc) => (EQUIP[it.kind] || EQUIP.disc).draw(it, sc), sport: () => d.sport,
+    drawItem: (it, sc) => {
+      const p=pm[it.assignments?.[T]];
+      return (EQUIP[it.kind] || EQUIP.disc).draw(p ? {...it,label:p.num,playerName:(p.short||p.name||'')} : it, sc);
+    }, sport: () => d.sport,
     newItem: (kind, x, y) => {
       const it = { id: uid(), kind, x, y, r: 0 };
       if (kind === 'disc' || kind === 'cone') it.color = colour;
@@ -126,14 +131,22 @@ export default function drillView(el, [id, fromSession], ctx) {
   }
   function insp() {
     const b = el.querySelector('#insp'); const it = cv.selected();
-    if (!it) { b.innerHTML = `<div class="small muted">Pick kit from the bar and tap the area to place it. Choose Move to drag things around. Pick an arrow, then tap the start and end or drag to draw. Tap anything to edit it.</div>`; return; }
+    const panel=el.querySelector('#drillAssignment');
+    panel.hidden=!drillPerson(it);
+    panel.replaceChildren();
+    if(drillPerson(it)){
+      const p=pm[it.assignments?.[T]];
+      panel.innerHTML=`<span class="grow">${esc(roleName(t,it))}${p?' &middot; '+esc(p.name):''}</span><button class="btn sm pri" id="drillAssign">${p?'Change player':'Assign player'}</button>`;
+      panel.querySelector('button').onclick=()=>assignPlayer({team:t,drill:d,it,done:()=>{setTool('select');cv.o.changed();cv.render();insp();}});
+    }
+    if (!it) { b.innerHTML = `<div class="small muted">Pick a player or equipment, then tap the practice area. Select any player to assign a name. Choose Move to drag things around. Pick an arrow, then tap the start and end or drag to draw. Tap anything to edit it.</div>`; return; }
     if (cv.selT === 'a') {
       b.innerHTML = `<div class="h3">Arrow</div><div class="seg">${Object.entries(ARROWS).map(([k, a]) => `<button data-st="${k}" class="${it.style === k ? 'on' : ''}">${a.lab}</button>`).join('')}</div><button class="btn sm danger" data-x="rm">${icon('trash')}Remove</button>`;
       b.querySelectorAll('[data-st]').forEach(x => x.onclick = () => { it.style = x.dataset.st; cv.o.changed(); cv.render(); insp(); });
     } else {
       const lab = EQUIP[it.kind] ? EQUIP[it.kind].lab : it.kind;
       b.innerHTML = `<div class="h3">${esc(lab)}</div>
-        ${EQUIP[it.kind] && EQUIP[it.kind].text ? `<label class="field"><span>${it.kind === 'text' ? 'Text' : 'Number or letter'}</span><input type="text" id="il" maxlength="${it.kind === 'text' ? 30 : 3}" value="${esc(it.label || '')}"></label>` : ''}
+        ${EQUIP[it.kind] && EQUIP[it.kind].text && !pm[it.assignments?.[T]] ? `<label class="field"><span>${it.kind === 'text' ? 'Text' : 'Number or letter'}</span><input type="text" id="il" maxlength="${it.kind === 'text' ? 30 : 3}" value="${esc(it.label || '')}"></label>` : ''}
         ${ROTATABLE.includes(it.kind) ? `<div class="row"><span class="small muted">Turn</span><button class="btn sm" data-x="rotL">−45°</button><button class="btn sm" data-x="rotR">+45°</button></div>` : ''}
         ${it.kind === 'zone' ? `<div class="row"><label class="field" style="width:100px"><span>Width</span><input type="number" id="zw" value="${it.zw}"></label><label class="field" style="width:100px"><span>Length</span><input type="number" id="zh" value="${it.zh}"></label></div>` : ''}
         <div class="row"><button class="btn sm" data-x="copy">${icon('dup')}Copy</button><button class="btn sm danger" data-x="rm">${icon('trash')}Remove</button></div>`;
@@ -145,7 +158,7 @@ export default function drillView(el, [id, fromSession], ctx) {
       const k = x.dataset.x;
       if (k === 'rm') return cv.remove();
       if (k === 'rotL' || k === 'rotR') { it.r = ((it.r || 0) + (k === 'rotR' ? 45 : -45) + 360) % 360; }
-      if (k === 'copy') { const c = clone(it); c.id = uid(); c.x = Math.min(d.w, it.x + 2); c.y = Math.min(d.h, it.y + 2); d.items.push(c); cv.sel = c.id; }
+      if (k === 'copy') { const c = clone(it); delete c.assignments; c.id = uid(); c.x = Math.min(d.w, it.x + 2); c.y = Math.min(d.h, it.y + 2); d.items.push(c); cv.sel = c.id; }
       cv.o.changed(); cv.render(); insp();
     });
   }

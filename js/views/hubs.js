@@ -1,5 +1,6 @@
 // The four areas behind the home tiles: Team, Training, Match and Analysis, plus Sketch.
 // Training holds the hierarchy Programme > Sessions > Drills. Each area has its own colour.
+import { drillPicture } from '../assignment.js';
 import * as S from '../store.js';
 import { esc, icon, today, fmtD, fmtAgo, addDays, actions, confirmSheet, teamBadge } from '../util.js';
 import { PHASES, PHASE_KEYS, phaseKeys } from '../store.js';
@@ -124,7 +125,7 @@ export function training(el, [tab], ctx) {
     body = `<div class="bigpicks">${bigBtn('newD', 'plus', 'Create your own', 'Draw it, write it, save it as yours', true, 'newDrill')}${bigBtn('libD', 'grid', 'Pick from the library', 'Browse practices by theme', false, 'pickDrill')}</div>
       <div class="row between"><div class="eyebrow" style="margin:0">My drills</div>${S.drills().length > 6 ? `<input type="search" id="dq" placeholder="Search my drills" value="${esc(S.meta().drillQ || '')}" style="max-width:260px">` : ''}</div>
       ${ds.length ? `<div class="grid3" id="myDrills">${ds.map(d => { const n = openCount(drillChallenges(d, T)); const lk = S.drillLinks(d, T).map(S.get).filter(Boolean);
-        return `<a class="card link stack tight" href="#/drill/${d.id}" style="text-decoration:none;display:flex">${drillSvg(d, { style: 'width:100%;height:150px;border-radius:12px' })}<div class="row between nowrap"><span class="h3">${esc(d.name)}</span>${n ? `<span class="pill lamp">${n} to do</span>` : '<span class="pill good">Ready</span>'}</div><span class="tiny muted">${esc(d.type)} · ${d.minutes || '?'} min${d.tplId ? ' · from the library' : ' · your own'}${lk.length ? ' · ' + lk.map(p => esc(p.title)).join(', ') : ''}</span></a>`; }).join('')}</div>`
+        return `<a class="card link stack tight" href="#/drill/${d.id}" style="text-decoration:none;display:flex">${drillSvg(drillPicture(d,T), { style: 'width:100%;height:150px;border-radius:12px' })}<div class="row between nowrap"><span class="h3">${esc(d.name)}</span>${n ? `<span class="pill lamp">${n} to do</span>` : '<span class="pill good">Ready</span>'}</div><span class="tiny muted">${esc(d.type)} · ${d.minutes || '?'} min${d.tplId ? ' · from the library' : ' · your own'}${lk.length ? ' · ' + lk.map(p => esc(p.title)).join(', ') : ''}</span></a>`; }).join('')}</div>`
         : `<div class="empty">${q ? 'No drills match.' : 'No drills yet. Create your own, or pick one from the library to edit.'}</div>`}
       <p class="tiny muted" style="margin:0">Your drills come with you to any team you coach.</p>`;
   } else {
@@ -197,17 +198,17 @@ export function sketch(el, params, ctx) {
   const card = (x, id) => x.k === 'b'
     ? `<a class="card link stack tight" href="#/board/${x.r.id}" style="text-decoration:none;display:flex">${frameSvg(x.r.frames[0] || { items: [], arrows: [] }, pm, { sport: S.get(x.r.team), orient: 'h', style: 'width:100%;height:auto;border-radius:12px' })}
       <div class="row between nowrap"><span class="h3">${esc(x.r.name)}</span><span class="pill grey">${BOARD_LABEL(x.r.type === 'sketch' ? 'phase' : x.r.type)}</span></div><span class="tiny muted">${x.r.frames.length} frame${x.r.frames.length === 1 ? '' : 's'} · edited ${fmtAgo(x.r.upd)}</span></a>`
-    : `<a class="card link stack tight" href="#/drill/${x.r.id}" style="text-decoration:none;display:flex">${drillSvg(x.r, { style: 'width:100%;height:150px;border-radius:12px' })}
+    : `<a class="card link stack tight" href="#/drill/${x.r.id}" style="text-decoration:none;display:flex">${drillSvg(drillPicture(x.r,T), { style: 'width:100%;height:150px;border-radius:12px' })}
       <div class="row between nowrap"><span class="h3">${esc(x.r.name)}</span><span class="pill grey">Drill</span></div><span class="tiny muted">edited ${fmtAgo(x.r.upd)}</span></a>`;
   el.innerHTML = `<div class="stack">
-    <div class="bigpicks">${bigBtn('newT', 'board', 'Tactics', 'A full pitch with your team on it. Move, draw, add frames.', true, 'newSketch')}${bigBtn('newD', 'training', 'Drill', 'An area with cones and players, like a practice.', true, 'newDrillSketch')}</div>
+    <div class="bigpicks">${bigBtn('newT', 'board', 'Tactics', 'Start with positions. Assign players as needed.', true, 'newSketch')}${bigBtn('newD', 'training', 'Drill', 'An area with cones and players, like a practice.', true, 'newDrillSketch')}</div>
     <div class="row between"><div class="eyebrow" style="margin:0">Recent sketches</div>${recent.length ? '<button class="btn sm" data-act="clear" id="clearSketches">Clear all</button>' : ''}</div>
     ${recent.length ? `<div class="grid3" id="sketches">${recent.map(card).join('')}</div><p class="tiny muted" style="margin:0">Sketches stay here until you save them somewhere with <b>Save to</b>, or delete them.</p>` : '<div class="empty">Nothing sketched yet.</div>'}
     ${saved.length ? `<div class="eyebrow">Saved boards</div><p class="tiny muted" style="margin:0">Shapes, phases and set pieces used by your game model and match plans. Set-piece routines, with calls and a bench sheet, are on <a href="#/setpieces">Set pieces</a>.</p><div class="grid3" id="savedBoards">${saved.map(b => card({ k: 'b', r: b })).join('')}</div>` : ''}
   </div>`;
   const n = recent.length + 1;
   actions(el, {
-    newT: () => { const b = S.create('board', T, { name: 'Sketch ' + n, type: 'sketch', sharePlayers: false, frames: [newBoardFrame(T, S.team().formation, '')] }); location.hash = '#/board/' + b.id; },
+    newT: () => { const b = S.create('board', T, { name: 'Sketch ' + n, type: 'sketch', sharePlayers: false, frames: [newBoardFrame(T, S.team().formation, '',true)] }); location.hash = '#/board/' + b.id; },
     newD: () => { const d = newDrill({ name: 'Sketch ' + n, sketch: true }); location.hash = '#/drill/' + d.id; },
     clear: async () => {
       if (!await confirmSheet('Clear all sketches?', `${recent.length} sketch${recent.length === 1 ? '' : 'es'} will be deleted. Anything you saved somewhere stays.`)) return;

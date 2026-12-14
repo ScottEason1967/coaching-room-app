@@ -1,9 +1,10 @@
 // Offline support. Online: always fetch the latest files (so updates appear
 // straight away) and keep a copy. Offline or slow: use the saved copy.
-const CACHE = 'coaching-room-v55';
+const CACHE = 'coaching-room-v56';
 const SHELL = [
   './',
   'js/workspace.js',
+  'js/assignment.js',
   'css/workspace.css',
   'css/app.css',
   'fonts/jetbrains-mono-latin-500-normal.woff2',

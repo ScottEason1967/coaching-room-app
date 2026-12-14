@@ -67,10 +67,10 @@ export const EQUIP = {
   goal: { lab: 'Goal', draw: () => `<rect x="-3.66" y="-1" width="7.32" height="2" fill="rgba(255,255,255,.3)" stroke="#fff" stroke-width=".25"/>` },
   fgoal: { lab: 'Goal (3 m)', draw: () => `<rect x="-1.5" y="-.5" width="3" height="1" fill="rgba(255,255,255,.3)" stroke="#fff" stroke-width=".15"/>` },
   ball: { lab: 'Ball', draw: (it, s) => ballSvg(s) },
-  att: { lab: 'Attacker', text: true, draw: (it, s) => tokenSvg(s, TEAM_COL, it.label || '') },
-  def: { lab: 'Defender', text: true, draw: (it, s) => tokenSvg(s, OPP_COL, it.label || '') },
-  neu: { lab: 'Neutral', text: true, draw: (it, s) => tokenSvg(s, '#F2B705', it.label || '', '', '#1b1400') },
-  gk: { lab: 'Keeper', text: true, draw: (it, s) => tokenSvg(s, GK_COL, it.label || '') },
+  att: { lab: 'Attacker', text: true, draw: (it, s) => tokenSvg(s, TEAM_COL, it.label || '', (it.playerName || it.role || '').slice(0,12)) },
+  def: { lab: 'Defender', text: true, draw: (it, s) => tokenSvg(s, OPP_COL, it.label || '', (it.playerName || it.role || '').slice(0,12)) },
+  neu: { lab: 'Neutral', text: true, draw: (it, s) => tokenSvg(s, '#F2B705', it.label || '', (it.playerName || it.role || '').slice(0,12), '#1b1400') },
+  gk: { lab: 'Keeper', text: true, draw: (it, s) => tokenSvg(s, GK_COL, it.label || '', (it.playerName || it.role || '').slice(0,12)) },
   coach: { lab: 'Coach', text: true, draw: (it, s) => tokenSvg(s, '#222', it.label || 'C') },
   zone: { lab: 'Zone', draw: it => `<rect x="${-(it.zw || 6) / 2}" y="${-(it.zh || 4) / 2}" width="${it.zw || 6}" height="${it.zh || 4}" fill="rgba(255,255,255,.14)" stroke="#fff" stroke-width=".15" stroke-dasharray=".6 .4"/>` },
   text: { lab: 'Label', text: true, draw: (it, s) => `<text font-size="${1.1 * s}" text-anchor="middle" dy=".35em" fill="#fff" stroke="#000" stroke-width="${.18 * s}" paint-order="stroke" font-weight="700" font-family="Inter,Arial,sans-serif">${esc(it.label || 'Text')}</text>` }
@@ -109,7 +109,7 @@ export function boardItem(it, sc, players, sport = null) {
     const p = players && players[it.pid];
     const gk = p ? p.pos === 'GK' : it.role === 'GK';
     const name = p ? (p.short || p.name || '') : (it.role || '');
-    return tokenSvg(sc, gk ? GK_COL : TEAM_COL, p ? p.num : (it.label || ''), name.length > 12 ? name.slice(0, 11) + '…' : name);
+    return tokenSvg(sc, gk ? GK_COL : TEAM_COL, p ? p.num : (it.label || it.slotNumber || ''), name.length > 12 ? name.slice(0, 11) + '…' : name);
   }
   if (it.kind === 'opp') return tokenSvg(sc, oppColour(sport), it.label || '', '');
   const e = EQUIP[it.kind]; return e ? e.draw(it, sc) : '';

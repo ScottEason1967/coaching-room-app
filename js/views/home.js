@@ -57,7 +57,7 @@ export default function home(el, params, ctx) {
   const P = pack(t); const FZ = sportId(t) === 'futsal'; const canMake = canCreate(T); const pm = S.playerMap(T);
   const boards = S.boards(T).slice().sort((a, b) => (b.upd || '').localeCompare(a.upd || ''));
   const last = boards[0]; const recent = boards.slice(1, 4);
-  const tiles = [['blank', 'Blank pitch', FZ ? 'Full or half pitch' : 'Full, half or third'], ['shape', 'Our shape', FZ ? '3-1, 4-0, 2-2' : '4-3-3 and others'], ['setpiece', 'Set piece', FZ ? 'Kick-in, corner, free kick' : 'Corner, free kick, throw-in'], FZ ? ['power', 'Power play', '5 v 4 with the keeper'] : ['against', 'Against their shape', 'Pick their formation']];
+  const tiles = [['blank', 'Blank pitch', 'Place your own markers'], ['shape', 'Positions only', 'Choose a formation'], ['setpiece', 'Set piece', FZ ? 'Kick-in, corner, free kick' : 'Corner, free kick, throw-in'], FZ ? ['power', 'Power play', '5 v 4 with the keeper'] : ['against', 'Against their shape', 'Pick their formation']];
   const frameIndex = last ? Math.max(0,Math.min(+S.meta()['frame:'+last.id] || 0,last.frames.length-1)) : 0;
   const hero = last ? `<section class="hero" id="hero" aria-label="Your last board"><a class="heropic" href="#/board/${last.id}" aria-label="Open ${esc(last.name)}">${frameSvg(last.frames[frameIndex] || { items: [], arrows: [] }, pm, { sport: t, orient: 'h', style: 'width:100%;height:auto;display:block' })}</a>
       <div class="herobody"><div class="h2" id="heroName">${esc(last.name)}</div><div class="tiny muted">Frame ${frameIndex+1} of ${last.frames.length} · edited ${fmtAgo(last.upd)}${last.type === 'setpiece' ? ' · set piece' : last.type === 'sketch' ? ' · sketch' : ''}</div>
@@ -76,6 +76,7 @@ export default function home(el, params, ctx) {
     ${hero}
     ${canMake ? `<div class="ghead">Start a sketch from</div>
     <section class="starts" aria-label="Start a sketch from">${tiles.map(([k, l, sub]) => `<button type="button" class="starttile" id="st-${k}" data-act="startFrom" data-arg="${k}"><b>${l}</b><small>${sub}</small></button>`).join('')}</section>` : ''}
+    ${canMake && pl.length?`<button class="btn" id="st-squad" data-act="startFrom" data-arg="squad">${icon('squad')}Start with a suggested squad line-up</button>`:''}
     ${recent.length ? `<div class="ghead">Recent boards</div><section class="recent" id="recentBoards" aria-label="Recent boards">${recent.map(b => `<a class="rb" href="#/board/${b.id}">${frameSvg(b.frames[0] || { items: [], arrows: [] }, pm, { sport: t, orient: 'h', style: 'width:100%;height:auto;border-radius:10px;display:block' })}<span class="rn">${esc(b.name)}</span><span class="tiny muted">${b.frames.length} frame${b.frames.length === 1 ? '' : 's'}</span></a>`).join('')}</section>` : ''}
     </div><div class="stack" style="gap:10px">
     <section id="weekPlanner" aria-label="Weekly planner"></section>

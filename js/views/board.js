@@ -1,4 +1,5 @@
 // Tactics board: free movement, frames you can play through, arrows, opposition, set pieces.
+import { assignPlayer, applyAssignments, roleName } from '../assignment.js';
 import * as S from '../store.js';
 import { PHASES, phaseKeys } from '../store.js';
 import { esc, icon, uid, clone, actions, sheet, closeSheet, confirmSheet, toast, debounce, shareFile, fmtAgo } from '../util.js';
@@ -9,7 +10,7 @@ import { testSheet } from './test.js';
 import { stylesFor, reactFrame, reactReady } from '../tester.js';
 import { shareSheet } from './sharing.js';
 import { saveBoardSketch } from './sketch.js';
-import { nextNum, kindLabel, types as spTypes, takerLabel, jobRows, jobKey, sideOf } from '../setpieces.js';
+import { nextNum, kindLabel, types as spTypes, takerLabel, jobRows, sideOf } from '../setpieces.js';
 
 // On a phone the pitch takes every touch, so it is kept short enough to leave room to scroll.
 const PHONE = () => matchMedia('(max-width:899px)').matches;
@@ -60,9 +61,15 @@ export function followArrows(f, sc, out) {
   return parts.join(' and ');
 }
 
-export function newBoardFrame(T, formation, withOpp) {
+export function positionMarkers(T,formation) {
+  const P=pack(S.get(T));
+  return (P.systems[formation] || P.systems[P.defaultSystem]).map(([role,x,y],i)=>({
+    id:'u'+i, jobSlot:'marker-u'+i, kind:'us', role, slotNumber:i+1, pid:null, x,y
+  }));
+}
+export function newBoardFrame(T, formation, withOpp, positionsOnly=false) {
   const t = S.get(T); const [bx, by] = pack(t).surface.ball;
-  const items = autoXI(T, formation).concat([{ id: 'b', kind: 'ball', x: bx, y: by }]);
+  const items = (positionsOnly ? positionMarkers(T,formation) : autoXI(T, formation)).concat([{ id: 'b', kind: 'ball', x: bx, y: by }]);
   if (withOpp) items.push(...oppItems(withOpp, true, t));
   return { id: uid(), name: 'Frame 1', phase: '', notes: '', items, arrows: [], oppShape: withOpp || '' };
 }
@@ -79,7 +86,7 @@ export function newBoardSheet(T, onMade) {
   el.querySelectorAll('#nbT button').forEach(b => b.onclick = () => { type = b.dataset.v; el.querySelectorAll('#nbT button').forEach(x => x.classList.toggle('on', x === b)); });
   el.querySelector('#nbC').onclick = closeSheet;
   el.querySelector('#nbM').onclick = () => {
-    const b = S.create('board', T, { name: el.querySelector('#nbN').value.trim() || BOARD_TYPES[type], type, sharePlayers: type === 'setpiece', ...(type === 'setpiece' ? { spNum: nextNum(T), spSide: 'att', bench: true } : {}), frames: [newBoardFrame(T, el.querySelector('#nbF').value, el.querySelector('#nbO').value)] });
+    const b = S.create('board', T, { name: el.querySelector('#nbN').value.trim() || BOARD_TYPES[type], type, sharePlayers: false, ...(type === 'setpiece' ? { spNum: nextNum(T), spSide: 'att', bench: true } : {}), frames: [newBoardFrame(T, el.querySelector('#nbF').value, el.querySelector('#nbO').value,true)] });
     closeSheet(); onMade ? onMade(b) : (location.hash = '#/board/' + b.id);
   };
 }
@@ -120,7 +127,7 @@ const TOOLBAR = () => `<nav class="toolrail edtools" id="toolbar" aria-label="Bo
 const PITCHHOST = '<div class="pitchhost" id="pitchhost"><div class="pitchwrap" style="display:flex;justify-content:center;background:transparent"><svg class="pitch" id="pitch" role="img" aria-label="Tactics board"></svg></div><div class="selbar" id="selbar" role="toolbar" aria-label="Change what you tapped" hidden></div></div>';
 
 export default function boardView(el, [id], ctx) {
-  const b = S.get(id);
+  const b = S.canEdit(S.get(id)) ? S.get(id) : clone(S.get(id));
   if (!b) { ctx.setTop({ back: '#/sketch', title: 'Board' }); el.innerHTML = '<div class="empty">This board has been deleted.</div>'; return; }
   const T = b.team; const team = S.get(T); const PK = pack(team); const SURF = PK.surface;
   // A long, narrow surface (futsal) comes out tiny on a phone with the tools above it, so there the tools stand in a
@@ -175,6 +182,7 @@ export default function boardView(el, [id], ctx) {
         <div class="row" style="gap:8px">
           <button class="btn sm" data-act="orient">${icon('rotate')}<span id="oLab"></span></button>
           ${LONG ? '<button class="btn sm pri fsbtn" data-act="fsOn">Full screen</button>' : ''}
+          <button class="btn sm" data-act="lineup" id="lineup">${icon('squad')}Players</button>
           <button class="btn sm" data-act="present" id="present">${icon('play')}Present</button>
           <button class="btn sm" data-act="shape">${icon('squad')}Shapes</button>
           <button class="btn sm" data-act="frameMenu">${icon('dup')}Frame</button>
@@ -197,10 +205,10 @@ export default function boardView(el, [id], ctx) {
         </div>
         <details class="card"><summary class="h3" style="cursor:pointer">Board settings</summary><div class="stack tight" style="margin-top:10px">
           <label class="field"><span>Board name</span><input type="text" id="bN" value="${esc(b.name)}"></label>
-          <label class="field"><span>Type</span><select id="bT">${Object.entries(BOARD_TYPES).map(([k, l]) => `<option value="${k}" ${k === b.type ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-          <label class="check"><input type="checkbox" id="bSP" ${b.sharePlayers ? 'checked' : ''}> Show on player pages (set pieces)</label>
+          <label class="field"><span>Type</span><select id="bT">${b.type==='sketch'?'<option value="sketch" selected>Sketch</option>':''}${Object.entries(BOARD_TYPES).map(([k, l]) => `<option value="${k}" ${k === b.type ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label class="check"><input type="checkbox" id="bSP" ${b.sharePlayers ? 'checked' : ''}> Show on player pages</label>
           ${PK.id === 'futsal' ? `<label class="field"><span>For position</span><select id="bPos"><option value="">Everyone</option>${PK.positions.map(x => `<option value="${esc(x)}" ${x === b.pos ? 'selected' : ''}>${esc((PK.posLabel || {})[x] || x)}</option>`).join('')}</select></label><div class="tiny muted">On player pages, only players in this position see a board tagged for it. Everyone sees one set to Everyone.</div>` : ''}
-          <div class="tiny muted">Every frame’s coaching notes go on the player pages with it, and every player on the board is named. Write those notes for the players, not about them.</div>
+          <div class="tiny muted">Player pages show the coaching notes and any names assigned on this board. Check every frame before sharing.</div>
           <div class="row"><button class="btn sm" data-act="dupBoard">${icon('dup')}Duplicate board</button><button class="btn sm danger" data-act="delBoard">${icon('trash')}Delete board</button></div>
         </div></details>
       </div>
@@ -225,11 +233,19 @@ export default function boardView(el, [id], ctx) {
     drawItem: (it, sc) => boardItem(it, sc, pm, team), sport: () => team,
     newItem: (kind, x, y) => {
       // 'us:<id>' puts a squad player from the bench on the pitch where you tapped.
-      if (kind.startsWith('us:')) { setTimeout(() => setTool('select'), 0); return { id: uid(), kind: 'us', pid: kind.slice(3), x, y }; }
+      if (kind.startsWith('us:') || kind.startsWith('role:')) {
+        const pid=kind.startsWith('us:') ? kind.slice(3) : null;
+        setTimeout(()=>setTool('select'),0);
+        if(pid && fr().items.some(i=>i.pid===pid)){ toast('Already on the pitch. Tap their marker to change it.'); return null; }
+        const id=uid();
+        const taken=new Set(fr().items.filter(i=>i.kind==='us').map(i=>+(i.slotNumber||i.label)));
+        let slotNumber=1; while(taken.has(slotNumber)) slotNumber++;
+        return {id,jobSlot:'marker-'+id,slotNumber,kind:'us',pid,role:pid ? pm[pid]?.pos || 'Player' : kind.slice(5),x,y};
+      }
       const it = { id: uid(), kind, x, y };
       if (kind === 'opp') it.label = String(fr().items.filter(i => i.kind === 'opp').length + 1);
       if (kind === 'text') it.label = 'Label';
-      if (kind === 'gk') it.label = 'GK';
+      if (kind === 'gk') Object.assign(it,{kind:'us',role:'GK',pid:null,jobSlot:'marker-'+it.id});
       if (kind === 'ball') { fr().items = fr().items.filter(i => i.kind !== 'ball'); it.id = 'b'; }
       if (kind === 'opp' || kind === 'text' || kind === 'ball' || kind === 'gk') setTimeout(() => setTool('select'), 0);
       return it;
@@ -249,15 +265,15 @@ export default function boardView(el, [id], ctx) {
     dragging: on => { dragOn = on; if (on) hideBar(); else placeBar(); },
     pinned: id => pinned.has(id),
     ghosts: () => ghosts(),
-    locked: () => playing
+    locked: () => playing || !S.canEdit(b)
   });
   // Scott, 27 Nov: once the bar was up it could not be got rid of, and it sat over Next frame.
   // Every redraw re-checks it (so it goes when nothing is selected, e.g. after a frame change), a tap
   // anywhere outside the bar and the pitch clears the selection, and the bar stays inside the pitch.
   { const r0 = cv.render.bind(cv); let tm = 0; cv.render = (...a) => { const out = r0(...a); clearTimeout(tm); tm = setTimeout(() => { if (el.isConnected) placeBar(); }, 60); return out; }; }
   const clearSel = () => { if (!cv.sel) { hideBar(); return; } cv.sel = null; cv.selT = null; cv.render(); renderInsp(); hideBar(); };
-  const outside = e => { if (!el.isConnected) { document.removeEventListener('pointerdown', outside, true); return; } if (bar.hidden || bar.contains(e.target) || svg.contains(e.target) || (e.target.closest && e.target.closest('#scrim, #insp'))) return; clearSel(); };
-  document.addEventListener('pointerdown', outside, true);
+  const outside = e => { if(!e.target.isConnected) return; if (!el.isConnected) { document.removeEventListener('click', outside, true); return; } if (bar.hidden || bar.contains(e.target) || svg.contains(e.target) || (e.target.closest && e.target.closest('#scrim, #insp'))) return; clearSel(); };
+  document.addEventListener('click', outside, true);
   let dragOn = false;
   const syncUR = () => { el.querySelector('#undoB').disabled = !undo.length; el.querySelector('#redoB').disabled = !redo.length; };
   function commit() { undo.push(snap); if (undo.length > 40) undo.shift(); redo.length = 0; snap = boardSnap(); syncUR(); save(); renderFrames(); }
@@ -284,7 +300,9 @@ export default function boardView(el, [id], ctx) {
     if (count) msg = moves ? 'Next frame moves ' + moves + '.' : 'No moves linked. Start on a player or the ball.';
     else if (cv.mode.startsWith('arrow:')) msg = ['arrow:shot','arrow:pass'].includes(cv.mode) ? 'Tap the ball, then the target. Or drag.' : 'Tap a player, then the target. Or drag.';
     if (moves && forecast.linked < count) msg += ' ' + (count - forecast.linked) + ' unlinked.';
+    if(cv.mode.startsWith('add:')) msg='Tap the pitch to place the marker.';
     if (cv.origin) msg = 'Tap the target. Choose Move to cancel.';
+    if(cv.mode==='select' && !count && fr().items.some(i=>i.kind==='us' && !i.pid)) msg='Tap a marker to assign a player, or leave it unnamed.';
     if (playing) msg = 'Playing';
     hint.textContent = prefix + msg;
     hint.classList.toggle('linked', !!moves && !playing);
@@ -343,7 +361,7 @@ export default function boardView(el, [id], ctx) {
   el.querySelector('#fT').oninput = e => { fr().notes = e.target.value; save(); };
   const renderFramesSoon = debounce(renderFrames, 300);
   el.querySelector('#bN').oninput = e => { b.name = e.target.value; save(); };
-  el.querySelector('#bT').onchange = e => { const was = b.type; b.type = e.target.value; if (b.type === 'setpiece' && !b.spNum) b.spNum = nextNum(T); if (was === 'setpiece' || b.type === 'setpiece') { save.flush(); ctx.refresh(); } else save(); };
+  el.querySelector('#bT').onchange = e => { const was = b.type; b.type = e.target.value; if (b.type === 'setpiece' && !b.spNum) b.spNum = nextNum(T); save(); if (was==='sketch' || was === 'setpiece' || b.type === 'setpiece') { save.flush(); ctx.refresh(); } };
   const bp = el.querySelector('#bPos'); if (bp) bp.onchange = () => { b.pos = bp.value; save(); };
   const setSP = v => { b.sharePlayers = v; el.querySelector('#bSP').checked = v; const r = el.querySelector('#rSP'); if (r) r.checked = v; save(); };
   el.querySelector('#bSP').onchange = e => setSP(e.target.checked);
@@ -367,12 +385,13 @@ export default function boardView(el, [id], ctx) {
     const rows = jobRows(b); const sig = JSON.stringify(rows);
     if (sig === jobSig) return; jobSig = sig;
     box.innerHTML = rows.length ? rows.map((r, i) => `<div class="row nowrap" style="gap:8px"><span class="badge-num" style="width:34px;height:34px;flex:none;font-size:13px">${esc(r.num || '·')}</span><span class="tiny muted" style="width:38px;flex:none">${esc(r.pos || '')}</span><input type="text" data-jk="${i}" aria-label="Job for ${esc(r.name || r.num || r.pos || 'player')}" placeholder="Job in the routine" value="${esc((b.spJobs || {})[r.key] || '')}" style="flex:1;min-width:0"></div>`).join('') : '<div class="small muted">Put players on the first frame and give each a job.</div>';
-    box.querySelectorAll('[data-jk]').forEach(inp => inp.oninput = () => { b.spJobs ||= {}; b.spJobs[rows[+inp.dataset.jk].key] = inp.value; save(); });
+    box.querySelectorAll('[data-jk]').forEach(inp => inp.oninput = () => { b.spJobs ||= {}; b.spJobs[rows[+inp.dataset.jk].key] = inp.value; snap=boardSnap(); save(); });
   }
 
   function selectFrame(i) {
     if (playing) stopPlayback();
     cv.origin = null;
+    if(cv.mode.startsWith('add:')) setTool('select');
     fi = i; S.setMeta('frame:' + id, i); cv.sel = null;
     // Navigation is view state. Only an edit invalidates redo.
     snap = boardSnap(); syncUR(); cv.render(); renderFrames(); frameFields(); renderInsp();
@@ -392,20 +411,38 @@ export default function boardView(el, [id], ctx) {
     });
     a.keep = on;
   }
-  // Swapping changes the same person in every frame: a board shows one team moving, so a swap applies to all of it.
-  function doSwap(it, nid) {
-    if (!nid) return; const oid = it.pid;
-    const oldKey = jobKey(it); const J = b.spJobs;
-    b.frames.forEach(f2 => f2.items.forEach(x => { if (x.kind !== 'us') return; if (x.id === it.id || (oid && x.pid === oid)) x.pid = nid; else if (x.pid === nid) x.pid = oid; }));
-    if (J) { const a = J[oldKey], c = J[nid]; if (a !== undefined) J[nid] = a; else delete J[nid]; if (c !== undefined && oid) J[oid] = c; else if (oldKey !== nid) delete J[oldKey]; }
-    cv.o.changed(); cv.render(); renderInsp();
+  function afterAssignment(){
+    cv.sel=null; cv.origin=null; setTool('select'); commit(); cv.render(); renderInsp();
+  }
+  function swapSheet(it) {
+    if(!S.canEdit(b)) return toast('You have view access to this team.');
+    assignPlayer({team,board:b,index:fi,it,done:afterAssignment});
+  }
+  function lineup(){
+    if(!S.canEdit(b)) return toast('You have view access to this team.');
+    const our=fr().items.filter(it=>it.kind==='us');
+    const assigned=our.filter(it=>it.pid);
+    const box=sheet(`<div class="stack tight"><div class="row between"><div class="h2">Players in frame ${fi+1}</div><button id="closeLine" class="btn sm">Done</button></div>
+      <p class="small muted">${our.length?'Choose a position to assign a player. Leave any position unnamed.':'Add a position or a squad player, then tap the pitch.'}</p>
+      <button class="btn" id="addPosition">Add a player or position</button>
+      <div class="assignmentList">${our.map((x,i)=>`<button class="choosePlayer" data-slot="${i}"><b>${esc(x.label||x.slotNumber||i+1)}</b><span>${esc(roleName(team,x))}</span><small>${esc(pm[x.pid]?.name||'Assign player')}</small></button>`).join('')}</div>
+      ${assigned.length?'<button class="btn" id="clearLine">Remove names from this frame</button>':''}
+    </div>`);
+    box.querySelector('#closeLine').onclick=closeSheet;
+    box.querySelector('#addPosition').onclick=addSheet;
+    box.querySelectorAll('[data-slot]').forEach(x=>x.onclick=()=>swapSheet(our[+x.dataset.slot]));
+    const clear=box.querySelector('#clearLine');
+    if(clear) clear.onclick=()=>{
+      applyAssignments(assigned.map(slot=>({slot,pid:null,i:fi})),b);
+      closeSheet(); afterAssignment(); toast('Positions kept. Undo restores the names.');
+    };
   }
   function renderInsp(box = el.querySelector('#insp'), onDone) {
     const it = cv.selected(); const f = fr();
     const onPitch = new Set(f.items.filter(i => i.kind === 'us').map(i => i.pid));
     const bench = S.players(T).filter(p => !onPitch.has(p.id));
-    const benchHtml = `<div class="eyebrow" style="margin-top:4px">Not on the pitch · tap to bring on</div>${bench.length ? `<div class="chips">${bench.map(p => `<button class="chip" data-bench="${p.id}"><b>${esc(p.num)}</b> ${esc(p.short || p.name)}</button>`).join('')}</div>` : '<div class="small muted">Everyone is on.</div>'}`;
-    if (!it) { box.innerHTML = `<div class="small muted">Tap a player, arrow or label to change it. Drag to move. Choose a move and tap its start and end, or drag. Tap a player and choose <b>Give ball</b> to set up a pass. <b>Next frame</b> applies the moves. Use the chevron for opposition reactions. <b>Add</b> puts an opponent, the ball or kit on.</div>${benchHtml}`; }
+    const benchHtml = `<div class="eyebrow" style="margin-top:4px">Add a squad player</div>${bench.length ? `<div class="chips">${bench.map(p => `<button class="chip" data-bench="${p.id}"><b>${esc(p.num)}</b> ${esc(p.short || p.name)}</button>`).join('')}</div>` : `<div class="small muted">${S.players(T).length?'All squad players are already on the pitch.':'No squad yet. You can still use positions.'}</div>`}`;
+    if (!it) { box.innerHTML = `<div class="small muted">Drag a marker to move it. Tap it to <b>Assign player</b> or leave it unnamed. Choose a move and tap its start and end, or drag. Tap a player and choose <b>Give ball</b> to set up a pass. <b>Next frame</b> applies the moves. Use the chevron for opposition reactions. <b>Add</b> puts an opponent, the ball or kit on.</div>${benchHtml}`; }
     else if (cv.selT === 'a') {
       const later = b.frames.length - 1 - fi;
       box.innerHTML = `<div class="h3">Arrow</div><div class="seg">${Object.entries(ARROWS).map(([k, a]) => `<button data-st="${k}" class="${it.style === k ? 'on' : ''}">${a.lab}</button>`).join('')}</div>
@@ -415,12 +452,12 @@ export default function boardView(el, [id], ctx) {
       box.querySelectorAll('[data-st]').forEach(x => x.onclick = () => setArrowStyle(it, x.dataset.st));
       box.querySelector('#keepA').onchange = e => toggleKeep(it, e.target.checked);
     } else if (it.kind === 'us') {
-      const p = S.get(it.pid);
-      box.innerHTML = `<div class="row nowrap"><span class="badge-num">${esc(p ? p.num : '?')}</span><div class="grow"><div class="h3">${esc(p ? p.name : 'Unassigned')}</div><div class="tiny muted">${esc(p ? p.pos : it.role || '')}</div></div></div>
-        <label class="field"><span>Swap for</span><select id="swap"><option value="">Choose a player</option>${S.players(T).filter(x => x.id !== it.pid).map(x => `<option value="${x.id}">${esc(x.num)} · ${esc(x.name)}${x.pos ? ` (${esc(x.pos)})` : ''}${onPitch.has(x.id) ? ' · on pitch' : ''}</option>`).join('')}</select></label>
-        <p class="tiny muted" style="margin:0">Swapping changes every frame of this board. If they’re already on, the two swap places.</p>
-        <button class="btn sm" data-act="rm">${icon('x')}Take off the pitch</button>${benchHtml}`;
-      box.querySelector('#swap').onchange = e => { doSwap(it, e.target.value); if (onDone) onDone(); };
+      const p=pm[it.pid];
+      box.innerHTML=`<div class="h3">${esc(roleName(team,it))}</div>
+        <div class="small muted">${p?esc(p.name):'No name needed for a tactical sketch.'}</div>
+        <button type="button" class="btn pri" id="swap">${p?'Change player':'Assign player'}</button>
+        <button class="btn sm" data-act="rm">Remove marker from this frame</button>`;
+      box.querySelector('#swap').onclick=()=>swapSheet(it);
     } else if (it.kind === 'opp' || it.kind === 'text') {
       box.innerHTML = `<div class="h3">${it.kind === 'opp' ? 'Opponent' : 'Label'}</div><label class="field"><span>${it.kind === 'opp' ? 'Number or role' : 'Text'}</span><input type="text" id="lab" value="${esc(it.label || '')}" maxlength="${it.kind === 'opp' ? 4 : 30}"></label><button class="btn sm danger" data-act="rm">${icon('trash')}Remove</button>`;
       const inp = box.querySelector('#lab'); inp.oninput = () => { it.label = inp.value; cv.render(); save(); };
@@ -429,10 +466,9 @@ export default function boardView(el, [id], ctx) {
       box.innerHTML = `<div class="h3">${esc(it.kind === 'ball' ? 'Ball' : it.kind === 'gk' ? 'Keeper' : it.kind[0].toUpperCase() + it.kind.slice(1))}</div><div class="small muted">Drag to move.</div><button class="btn sm danger" data-act="rm">${icon('trash')}Remove</button>`;
     }
     box.querySelectorAll('[data-bench]').forEach(x => x.onclick = () => {
-      const f2 = fr(); const n = f2.items.filter(i => i.kind === 'us').length;
-      if (n >= 11 && !confirm('There are already 11 on the pitch. Add another anyway?')) return;
-      f2.items.push({ id: uid(), kind: 'us', pid: x.dataset.bench, x: PK.surface.bench[0] + (Math.random() - .5) * SURF.W * .15, y: PK.surface.bench[1] });
-      cv.o.changed(); cv.render(); renderInsp(); if (onDone) onDone();
+      if(onDone) onDone();
+      setTool('add:us:'+x.dataset.bench);
+      showWholePitch(); toast('Tap the pitch to place the player.');
     });
     if (box !== el.querySelector('#insp')) box.querySelectorAll('[data-act="rm"]').forEach(x => x.onclick = () => { cv.remove(); if (onDone) onDone(); });
   }
@@ -445,7 +481,7 @@ export default function boardView(el, [id], ctx) {
     const del = b1('del', `${I_BIN}<span>Delete</span>`, 'Delete', 'class="del"') + b1('close', '<span aria-hidden="true" style="font-size:20px;line-height:1">×</span>', 'Close', 'class="close"');
     if (cv.selT === 'a') return Object.entries(ARROWS).map(([k, a]) => b1('st', `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><line x1="4" y1="18" x2="16" y2="8" stroke="${arrowColour(k, team)}" stroke-width="${a.w > .6 ? 3.6 : 2.6}" stroke-dasharray="${a.d ? a.d.split(' ').map(n => n * 3).join(' ') : ''}" stroke-linecap="round"/><path d="M19 5l-7 1.5 5.5 5.5z" fill="${arrowColour(k, team)}"/></svg>`, a.lab, `data-st="${k}" aria-pressed="${it.style === k}" class="${it.style === k ? 'on' : ''}" title="${a.lab}"`)).join('')
       + b1('keep', I_LOCK, it.keep ? 'Unlock: stop keeping this arrow on the next frames' : 'Lock: keep this arrow on the next frames', `aria-pressed="${!!it.keep}" class="${it.keep ? 'on' : ''}"`) + del;
-    if (it.kind === 'us') { const p = S.get(it.pid); return b1('ball', 'Give ball', 'Give ball to this player') + b1('swap', p ? `${esc(p.num)} · ${esc((p.short || p.name || '').slice(0, 12))} ▾` : `${esc((it.role || 'Player').slice(0, 12))} · who? ▾`, 'Swap who this is', 'class="who"') + b1('details', 'Details', 'Details') + b1('lock', I_LOCK, pinned.has(it.id) ? 'Unlock this player so they can be dragged' : 'Lock this player in place', `aria-pressed="${pinned.has(it.id)}" class="${pinned.has(it.id) ? 'on' : ''}"`) + del; }
+    if (it.kind === 'us') { const action=pm[it.pid]?'Change player':'Assign player'; return b1('swap', action, action, 'class="who"') + b1('ball', 'Give ball', 'Give ball to this player') + b1('details', 'Details', 'Details') + b1('lock', I_LOCK, pinned.has(it.id) ? 'Unlock this player so they can be dragged' : 'Lock this player in place', `aria-pressed="${pinned.has(it.id)}" class="${pinned.has(it.id) ? 'on' : ''}"`) + del; }
     if (it.kind === 'opp') return b1('details', 'Details', 'Details') + b1('lock', I_LOCK, pinned.has(it.id) ? 'Unlock' : 'Lock in place', `aria-pressed="${pinned.has(it.id)}" class="${pinned.has(it.id) ? 'on' : ''}"`) + del;
     if (it.kind === 'text') return b1('details', 'Details', 'Details') + del;
     return del;
@@ -483,22 +519,18 @@ export default function boardView(el, [id], ctx) {
     if (a === 'swap') return swapSheet(it);
     if (a === 'details') { const s2 = sheet('<div class="stack" id="detSheet"><div class="stack tight" id="detBox"></div><button class="btn" id="detX">Close</button></div>'); renderInsp(s2.querySelector('#detBox'), closeSheet); s2.querySelector('#detX').onclick = closeSheet; }
   }
-  // Swap who a player is: the squad as big tap targets, those already on the pitch marked.
-  function swapSheet(it) {
-    const onPitch = new Set(fr().items.filter(i => i.kind === 'us').map(i => i.pid));
-    const s2 = sheet(`<div class="stack"><div class="h2">Who is this?</div><div class="stack tight" id="swapList">${S.players(T).map(x => `<button class="btn block ${x.id === it.pid ? 'on' : ''}" data-swap="${x.id}" style="justify-content:flex-start;gap:10px;min-height:48px"><b style="min-width:26px">${esc(x.num)}</b><span class="grow" style="text-align:left">${esc(x.name)}${x.pos ? ` (${esc(x.pos)})` : ''}</span>${onPitch.has(x.id) && x.id !== it.pid ? '<span class="tiny muted">on pitch</span>' : ''}</button>`).join('')}</div>
-      <p class="tiny muted" style="margin:0">Changes every frame of this board. If they are already on, the two swap places.</p><button class="btn" id="swX">Close</button></div>`);
-    s2.querySelectorAll('[data-swap]').forEach(btn => btn.onclick = () => { closeSheet(); if (btn.dataset.swap !== it.pid) doSwap(it, btn.dataset.swap); });
-    s2.querySelector('#swX').onclick = closeSheet;
-  }
   // Add: pick one, then tap the pitch. Players who are not on the pitch are here too.
   function addSheet() {
     const onPitch = new Set(fr().items.filter(i => i.kind === 'us').map(i => i.pid)); const bench = S.players(T).filter(p => !onPitch.has(p.id));
     const s2 = sheet(`<div class="stack" id="addSheet"><div class="h2">Add to the pitch</div><div class="small muted" style="margin-top:-6px">Pick one, then tap the pitch where it goes.</div>
+      <div class="eyebrow">Unnamed position</div>
+      <div class="chips">${['Player',...PK.positions].map(role=>`<button class="chip" data-role="${esc(role)}">${esc(PK.posLabel?.[role]||role)}</button>`).join('')}</div>
+      <div class="eyebrow">Opposition and equipment</div>
       <div class="addgrid">${ADD_KINDS.map(([k, l]) => `<button type="button" class="addopt" data-add="${k}"><span class="addic">${addIcon(k)}</span><span>${l}</span></button>`).join('')}</div>
-      <div class="eyebrow">Players not on the pitch</div>${bench.length ? `<div class="chips">${bench.map(p => `<button type="button" class="chip" data-addp="${p.id}" style="min-height:44px"><b>${esc(p.num)}</b> ${esc(p.short || p.name)}</button>`).join('')}</div>` : '<div class="small muted">Everyone is on.</div>'}
+      <div class="eyebrow">Players not on the pitch</div>${bench.length ? `<div class="chips">${bench.map(p => `<button type="button" class="chip" data-addp="${p.id}" style="min-height:44px"><b>${esc(p.num)}</b> ${esc(p.short || p.name)}</button>`).join('')}</div>` : `<div class="small muted">${S.players(T).length?'All squad players are on the pitch.':'No squad yet. Use an unnamed position above.'}</div>`}
       <button class="btn" id="adX">Close</button></div>`);
     const pick = (mode, msg) => { closeSheet(); setTool(mode); toast(msg); };
+    s2.querySelectorAll('[data-role]').forEach(x=>x.onclick=()=>pick('add:role:'+x.dataset.role,'Tap the pitch to place this position.'));
     s2.querySelectorAll('[data-add]').forEach(x => x.onclick = () => pick('add:' + x.dataset.add, 'Tap the pitch to place it' + (['cone', 'mannequin'].includes(x.dataset.add) ? '. Tap Move when you are done' : '')));
     s2.querySelectorAll('[data-addp]').forEach(x => x.onclick = () => pick('add:us:' + x.dataset.addp, 'Tap the pitch to put them on'));
     s2.querySelector('#adX').onclick = closeSheet;
@@ -648,7 +680,7 @@ export default function boardView(el, [id], ctx) {
     cv.origin = null;
     const o = JSON.parse(str); const now = new Map(b.frames.map(f => [f.id, f]));
     o.frames.forEach(f => { const c = now.get(f.id); if (c) { f.name = c.name; f.notes = c.notes; f.phase = c.phase; } });
-    b.frames = o.frames; if (o.jobs) b.spJobs = o.jobs; fi = Math.max(0, Math.min(o.fi, b.frames.length - 1));
+    b.frames = o.frames; if (o.jobs) b.spJobs = o.jobs; else delete b.spJobs; jobSig=''; fi = Math.max(0, Math.min(o.fi, b.frames.length - 1));
     snap = str; S.setMeta('frame:' + id, fi); cv.sel = null; syncUR(); save(); top();
     cv.render(); renderFrames(); frameFields(); renderInsp(); const fc = el.querySelector('#fsCount'); if (fc) fc.textContent = (fi + 1) + '/' + b.frames.length;
   }
@@ -695,7 +727,7 @@ export default function boardView(el, [id], ctx) {
     delSketch: async () => { if (await confirmSheet('Delete this sketch?', '')) { S.del(b.id); location.hash = '#/sketch'; } },
     undo: () => { if (!undo.length || playing) return; redo.push(snap); restore(undo.pop()); },
     redo: () => { if (!redo.length || playing) return; undo.push(snap); restore(redo.pop()); },
-    addSheet, present,
+    addSheet, present, lineup,
     advance: () => addFrame({follow:true}),
     nextFrame: () => nextFrameSheet(),
     play,
@@ -714,7 +746,7 @@ export default function boardView(el, [id], ctx) {
     print: () => printBoard(b),
     test: () => { save.flush(); testSheet(b); },
     share: () => shareSheet('board', b),
-    dupBoard: () => { const c = clone(b); c.id = uid(); c.name = b.name + ' (copy)'; delete c.share; S.put(c); location.hash = '#/board/' + c.id; },
+    dupBoard: () => { const c = clone(b); c.id = uid(); c.name = b.name + ' (copy)'; delete c.share; c.sharePlayers=false; S.put(c); location.hash = '#/board/' + c.id; },
     delBoard: async () => { if (await confirmSheet('Delete this board?', 'Match plans that use it will lose it.')) { S.del(b.id); location.hash = '#/sketch'; } }
   });
 
@@ -759,8 +791,20 @@ export default function boardView(el, [id], ctx) {
       <button class="btn" id="sX">Close</button></div>`);
     s.querySelectorAll('#shTabs [data-tab]').forEach(tb => tb.onclick = () => { s.querySelectorAll('#shTabs button').forEach(x => x.classList.toggle('on', x === tb)); s.querySelector('#usBox').style.display = tb.dataset.tab === 'us' ? '' : 'none'; s.querySelector('#oppBox').style.display = tb.dataset.tab === 'opp' ? '' : 'none'; });
     s.querySelectorAll('[data-us]').forEach(btn => btn.onclick = () => {
-      const f = fr(); const cur = f.items.filter(i => i.kind === 'us').map(i => i.pid).filter(Boolean);
-      const xi = autoXI(T, btn.dataset.us, cur.length >= PK.players ? cur : null);
+      const f=fr(), current=f.items.filter(i=>i.kind==='us');
+      const xi=positionMarkers(T,btn.dataset.us);
+      if(current.length>xi.length && !confirm('This shape has fewer positions. Remove the extra markers from this frame?')) return;
+      // Preserve marker IDs, including manually placed players. Never fill empty slots from the squad.
+      const free=[...current];
+      const pairs=xi.map(slot=>{
+        const n=free.findIndex(x=>x.role===slot.role);
+        return n<0?null:free.splice(n,1)[0];
+      });
+      xi.forEach((slot,i)=>{
+        const old=pairs[i]||free.shift();
+        if(old) Object.assign(slot,{id:old.id,pid:old.pid,label:old.label,jobSlot:old.jobSlot,slotNumber:old.slotNumber||i+1});
+        else if(current.some(x=>x.id===slot.id)) slot.id=uid();
+      });
       f.items = f.items.filter(i => i.kind !== 'us').concat(xi); cv.o.changed(); cv.render(); closeSheet(); renderInsp();
     });
     s.querySelectorAll('[data-opp]').forEach(btn => btn.onclick = () => { const pos = s.querySelector('#sOpos').checked; closeSheet(); setOppAll(btn.dataset.opp, pos); });
@@ -793,6 +837,6 @@ export default function boardView(el, [id], ctx) {
   return () => {
     clearTimeout(timer); cancelAnimationFrame(animation);
     document.removeEventListener('keydown', shortcuts);
-    document.removeEventListener('pointerdown', outside, true);
+    document.removeEventListener('click', outside, true);
     save.flush(); window.removeEventListener('resize', onResize); document.body.classList.remove('editing'); if (fsOn) { document.body.style.overflow = ''; document.body.classList.remove('fsmode'); } };
 }

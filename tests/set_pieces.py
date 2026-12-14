@@ -36,7 +36,7 @@ async def main():
         check('new routine opens in the board editor as set piece 1', await pg.input_value('#rNum') == '1' and await pg.input_value('#rName') == 'Near post flick' and await pg.input_value('#rKind') == 'corner')
         await pg.fill('#rCall', 'Blue'); await pg.select_option('#rTaker', index=3); await pg.fill('#rJobs input >> nth=1', 'Attack the near post'); await pg.wait_for_timeout(500)
         r = await ev(pg, "import('./js/store.js').then(S => { const b = S.all('board').find(x => x.name === 'Near post flick'); return { call: b.spCall, taker: b.spTaker, jobs: Object.values(b.spJobs), side: b.spSide, bench: b.bench, sp: b.sharePlayers } })")
-        check('routine fields saved on the board record', r['call'] == 'Blue' and r['taker'] and 'Attack the near post' in r['jobs'] and r['side'] == 'att' and r['sp'] is True, r)
+        check('routine fields saved on the board record', r['call'] == 'Blue' and r['taker'] and 'Attack the near post' in r['jobs'] and r['side'] == 'att' and r['sp'] is False, r)
         await go(pg, '#/setpieces'); t = await text(pg)
         check('list shows number, type, call and taker', '1' in t and 'Corner' in t and 'Call: Blue' in t and 'Taker:' in t, t[:300])
         await pg.click('#spSide [data-arg="def"]'); await pg.wait_for_timeout(300)
@@ -70,10 +70,10 @@ async def main():
         check('copy opens the new routine numbered 1', await pg.input_value('#rNum') == '1' and await pg.input_value('#rKind') == 'corner' or await pg.input_value('#rKind') == 'kickin', await pg.input_value('#rNum'))
         rec = await ev(pg, """import('./js/store.js').then(S => { const b = S.all('board').find(x => x.fromLib === 'fz-ki-2'); const f = b.frames[0];
           return { n: b.spNum, kind: b.spKind, frames: b.frames.length, us: f.items.filter(i => i.kind === 'us').length, opp: f.items.filter(i => i.kind === 'opp').length, arrows: f.arrows.length, jobs: Object.keys(b.spJobs).length,
-                   pivotPid: (f.items.find(i => i.label === '5') || {}).pid, pivotPos: (S.get((f.items.find(i => i.label === '5') || {}).pid) || {}).pos, src: b.src && b.src.url, notes: f.notes.length > 20, sp: b.sharePlayers } })""")
+                   pivotRole: (f.items.find(i => i.label === '5') || {}).role, pivotPid: (f.items.find(i => i.label === '5') || {}).pid, pivotPos: (S.get((f.items.find(i => i.label === '5') || {}).pid) || {}).pos, src: b.src && b.src.url, notes: f.notes.length > 20, sp: b.sharePlayers } })""")
         check('copy: kick-in, 4 attackers + our keeper, 4 defenders + keeper, arrows kept', rec['kind'] == 'kickin' and rec['us'] == 5 and rec['opp'] == 5 and rec['arrows'] == 5, rec)
-        check('copy: the source names a pivot (5) so a squad pivot is used', rec['pivotPos'] == 'PIV', rec)
-        check('copy: jobs from the source, source link and notes kept', rec['jobs'] == 4 and rec['src'] and rec['notes'] and rec['sp'] is True, rec)
+        check('copy: preserves the pivot position without assigning someone', rec['pivotRole'] == 'PIV' and not rec['pivotPid'], rec)
+        check('copy: jobs from the source, source link and notes kept', rec['jobs'] == 4 and rec['src'] and rec['notes'] and rec['sp'] is False, rec)
         after = await ev(pg, "import('./js/sports/futsal-library.js').then(L => JSON.stringify(L.DRILL_TEMPLATES.find(d => d.id === 'fz-ki-2')))")
         check('library item itself is unchanged', before == after)
         rows = await pg.locator('#rJobs input').count(); vals = await ev(pg, "[...document.querySelectorAll('#rJobs input')].map(i => i.value)")

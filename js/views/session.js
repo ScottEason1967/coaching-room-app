@@ -1,7 +1,8 @@
+import { drillPicture } from '../assignment.js';
 // Session planner: theme from the game model, practices from the library, carried-forward change, DNA checks.
 import * as S from '../store.js';
 import { PHASES, PHASE_KEYS, phaseKeys } from '../store.js';
-import { esc, icon, uid, today, addDays, fmtD, fmtAgo, bindFields, actions, debounce, confirmSheet, toast } from '../util.js';
+import { esc, icon, uid, clone, today, addDays, fmtD, fmtAgo, bindFields, actions, debounce, confirmSheet, toast } from '../util.js';
 import { drillSvg } from '../pitch.js';
 import { sportId } from '../sports/index.js';
 import { sessionChallenges, sessionStats, sessionKit, chalJump, paintChal } from '../challenges.js';
@@ -84,10 +85,12 @@ export default function sessionView(el, [id], ctx) {
         ${s.blocks.length ? `<div class="minstrip" aria-hidden="true">${s.blocks.map(b => `<span style="flex:${Math.max(1, +b.minutes || 0)}"></span>`).join('')}</div>` : ''}
         ${s.blocks.map((b, i) => { const d = S.get(b.drillId); return `<details data-fold="b${b.id}" ${op('b' + b.id)}><summary class="gr"><span class="ix">${String(i + 1).padStart(2, '0')}</span><span class="lbl">${esc(d ? d.name : 'Drill deleted')}<small>${esc(d ? d.type : '')}${d && S.drillLinks(d, T).some(x => sel.has(x)) ? ' · linked to the theme' : ''}</small></span><span class="v"><span class="mono" data-mins="${i}">${+b.minutes || 0}′</span><span class="chev">›</span></span></summary>
           <div class="fold"><div class="row nowrap" style="align-items:flex-start">
-            <a href="${d ? '#/drill/' + d.id + '/' + s.id : '#'}" style="flex:none;width:92px" aria-label="Open the drill">${d ? drillSvg(d, { style: 'width:92px;height:auto;border-radius:10px' }) : '<div class="empty" style="padding:10px">Missing</div>'}</a>
+            <a href="${d ? '#/drill/' + d.id + '/' + s.id : '#'}" style="flex:none;width:92px" aria-label="Open the drill">${d ? drillSvg(drillPicture(d,T), { style: 'width:92px;height:auto;border-radius:10px' }) : '<div class="empty" style="padding:10px">Missing</div>'}</a>
             <div class="row grow" style="gap:8px"><label class="field" style="width:84px"><span>Minutes</span><input type="number" inputmode="numeric" data-f="blocks.${i}.minutes"></label><label class="field" style="width:84px"><span>Talk</span><input type="number" inputmode="numeric" data-f="blocks.${i}.talk" title="Minutes of explaining, stoppages and set-up"></label></div>
             <div class="stack tight" style="gap:6px"><button class="btn icon sm" data-act="up" data-arg="${i}" aria-label="Move up" ${i ? '' : 'disabled'}>${icon('up')}</button><button class="btn icon sm danger" data-act="rm" data-arg="${i}" aria-label="Remove">${icon('x')}</button></div>
           </div>
+          ${d?`<div class="row" style="gap:8px"><a class="btn sm" href="#/drill/${d.id}/${s.id}">Edit original drill</a><button class="btn sm" data-act="personalise" data-arg="${i}">Make a copy for this session</button></div>
+          <div class="tiny muted">Editing the original changes every session that uses it. Copy it to change just this practice.</div>`:''}
           <input type="text" data-f="blocks.${i}.note" placeholder="Note for this block (who, rotation, focus)" aria-label="Note for this block"></div></details>`; }).join('')}
         ${s.blocks.length ? `<button class="gr add" data-act="add">+ Add a practice</button><a class="gr add" href="#/ideas/s/${s.id}" id="sessTpl">${icon('grid', 'style="width:18px;height:18px"')}Pick from templates<span class="grow"></span><span class="tiny muted">whole sessions or single practices</span></a>`
           : `<div class="bigpicks" style="padding:12px"><button type="button" class="bigpick pri" data-act="add">${icon('plus')}<span class="t">Create your own</span><span class="s">From your drills, or design a new one</span></button><a class="bigpick" href="#/ideas/s/${s.id}" id="sessTpl" style="text-decoration:none">${icon('grid')}<span class="t">Pick a template</span><span class="s">A whole session or single practices from top coaches</span></a></div>`}
@@ -100,7 +103,7 @@ export default function sessionView(el, [id], ctx) {
     </div>
 
     <div class="gl">
-      ${fold('focus', 'Focus players', s.focusIds.length || '', `<div class="field" id="focusChips"><span class="tiny muted">One or two; their goal in brackets</span>
+      ${fold('focus', 'Focus players', s.focusIds.length || '', `<div class="field" id="focusChips"><span class="tiny muted">Select the players you want to coach individually. Tap again to remove a player.</span>
         <div class="chips">${withGoals.map(chip).join('')}</div>
         ${without.length ? `<details><summary class="tiny muted" style="cursor:pointer">Players without an open goal</summary><div class="chips" style="margin-top:6px">${without.map(chip).join('')}</div></details>` : ''}
         ${s.focusIds.length ? `<textarea data-f="focusHow" style="min-height:56px;margin-top:6px" placeholder="What will you watch for, and what will you say to them?" aria-label="What you will watch for"></textarea>` : ''}</div>`)}
@@ -151,11 +154,28 @@ export default function sessionView(el, [id], ctx) {
   });
   actions(el, {
     pr: pid => { OPEN.add(s.id + ':principles'); s.principleIds = sel.has(pid) ? s.principleIds.filter(x => x !== pid) : s.principleIds.concat(pid); S.put(s); ctx.refresh(); },
-    focus: pid => { OPEN.add(s.id + ':focus'); s.focusIds = focus.has(pid) ? s.focusIds.filter(x => x !== pid) : s.focusIds.concat(pid).slice(-3); S.put(s); ctx.refresh(); },
+    focus: pid => { OPEN.add(s.id + ':focus'); s.focusIds = focus.has(pid) ? s.focusIds.filter(x => x !== pid) : s.focusIds.concat(pid); S.put(s); ctx.refresh(); },
     add: () => pickDrill(T, (d, isNew) => {
       s.blocks.push({ id: uid(), drillId: d.id, minutes: +d.minutes || 15, talk: 3, note: '' }); S.put(s);
       if (isNew) { if (s.principleIds.length) { d.links = { ...(d.links || {}), [T]: s.principleIds.slice() }; S.put(d); } location.hash = '#/drill/' + d.id + '/' + s.id; } else ctx.refresh();
     }, s.id),
+    personalise: i => {
+      const block=s.blocks[+i], original=S.get(block?.drillId);
+      if(!original || !S.canEdit(s)) return;
+      save.flush();
+      const copy=clone(original);
+      for(const key of ['id','upd','created','by','_f','share','tplPristine','draft','sketch']) delete copy[key];
+      copy.name=original.name+' ('+(s.theme || fmtD(s.date))+')';
+      copy.links={[T]:S.drillLinks(original,T).slice()};
+      copy.items?.forEach(it=>{
+        const pid=it.assignments?.[T];
+        delete it.assignments;
+        if(pid) it.assignments={[T]:pid};
+      });
+      const drill=S.create('drill',null,copy);
+      block.drillId=drill.id; S.put(s);
+      location.hash='#/drill/'+drill.id+'/'+s.id;
+    },
     up: i => { i = +i; [s.blocks[i - 1], s.blocks[i]] = [s.blocks[i], s.blocks[i - 1]]; S.put(s); ctx.refresh(); },
     rm: i => { s.blocks.splice(+i, 1); S.put(s); ctx.refresh(); },
     review: () => startReview('session', s),

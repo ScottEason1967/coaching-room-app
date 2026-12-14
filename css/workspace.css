@@ -191,3 +191,25 @@ body.editing .content{padding-top:8px}
 body:has(.presentation){overflow:hidden}
 body.viewonly .rosterSearch :is(input,select){pointer-events:auto}
 #dc,#pitch{touch-action:none}
+/* Assignment controls */
+.assignPanel{min-height:0}
+.assignmentList,#swapList{overflow:auto;max-height:42dvh;overscroll-behavior:contain;scrollbar-width:thin}
+.choosePlayer,.chooseRole{display:flex;align-items:center;gap:12px;width:100%;background:white;color:var(--text);border:0;border-bottom:1px solid var(--line);font:600 14px Inter;text-align:left;padding:10px;min-height:52px;cursor:pointer}
+.choosePlayer b{border-radius:50%;display:grid;place-items:center;background:#e9f0ff;color:#144eb4;width:34px;min-height:34px;flex:none}
+.choosePlayer span{flex:1;overflow-wrap:anywhere}
+.choosePlayer small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.choosePlayer:hover,.chooseRole:hover,.choosePlayer.chosen,.chooseRole.chosen{background:#edf5ff}
+.choosePlayer:disabled{opacity:.65;cursor:default}
+.chooseRole{color:var(--accent-ink)}
+.assignmentImpact{font-size:14px;line-height:1.55;max-height:16dvh;overflow:auto;padding:10px;background:#eff5fa;border-radius:10px;margin-bottom:8px}
+.assignPanel #decision:not(:empty){position:sticky;bottom:0;background:white;padding:4px 0}
+#drillAssignment:not([hidden]){display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:#e8f0ff;font-size:14px;font-weight:600}
+.selbar button.who{background:#175ad3}
+#addSheet .chip{min-height:44px}
+@media(max-width:600px){
+ .selbar.docked:has(.who){display:grid;grid-template-columns:1fr 1fr 44px;gap:4px}
+ .selbar.docked[hidden]{display:none!important}
+ .selbar.docked .who{max-width:none}
+ .selbar.docked:has(.who) .close{grid-row:1;grid-column:3}
+ .assignPanel:has(#decision:not(:empty)) #swapList{max-height:24dvh}
+}

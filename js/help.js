@@ -37,10 +37,10 @@ const home = () => {
     loop: `Home is not a step in the loop. **This week** shows the next match and session: ${LOOP}.`,
     steps: [
       st('If an **Analysis due** panel is at the top, a session or match has been played and its analysis is not finished. Tap **Start** (or **Finish**) first. ' + GATE, when(due, '[aria-label="Analysis due"]')),
-      st('The big picture is the last board you edited. Tap it or **Open** to carry on, or **+ New sketch** for a fresh one with your team in its usual shape.', '#hero'),
-      st('**Start a sketch from** gives four starting points: a blank pitch, your shape, a set piece, and ' + (isFut() ? 'a power play.' : 'a board against their shape.'), '#st-blank'),
+      st('Choose **Continue** to reopen your last board. **New sketch** starts with positions. Tap any marker to assign someone from the squad.', '#hero'),
+      st('Start with an empty pitch, a formation or a set piece. **Start with a suggested squad line-up** fills positions from the squad. Check those choices before sharing.', '#st-blank'),
       st('**Recent boards** are the next three you edited. Tap one to open it.', when(S.boards(T()).length > 1, '#recentBoards')),
-      st('**This week**: **Next match** and **Next session** take you straight to the next thing in the diary. With nothing planned, they say so and take you to where you add one.', '#nextMatch'),
+      st('Choose a date in the planner to add a session or a fixture. **Coming up** opens the next plan.', '#weekPlanner'),
       st('**Start here guide** (top right) is the set-up list for your first week. Your profile picture opens your **Pathway**, **Logbook**, settings and cloud sync.', phone() ? '#meBtn' : '#guideBtn'),
       st('The bar ' + (phone() ? 'along the bottom' : 'under the top bar on other screens') + ' takes you between **Home**, **Team**, **Training**, **Match** and **Analysis** from anywhere. ' + (phone() ? 'The round **+ Board** button in the middle starts a new sketch.' : '**+ Board** in the top bar starts a new sketch.'), phone() ? '#bottomnav' : undefined)
     ]
@@ -115,10 +115,10 @@ const board = params => ({
   purpose: 'Draw a shape or a move and play it through frame by frame. Each frame is one moment; the next frame is what happens next.',
   loop: `Boards support the whole loop: ${LOOP}. Attach them to a match plan or a principle so the picture travels with it.`,
   steps: [
-    st('**Open a board** from the list, or make a new one. The pitch shows frame 1. The numbers above the pitch are the frames, in order: tap one to go to it. **Undo**, **Redo** and **Play** are along the top.', '#fchips'),
+    st('**Open a board** from the list, or make a new one. The board reopens on the last frame you viewed. The numbers above the pitch are the frames, in order: tap one to go to it. **Undo**, **Redo** and **Play** are along the top.', '#fchips'),
     st('The **toolbar** along the bottom has **Move**, **Pass**, **Run**, **Dribble**, **Press**, **Shoot** and **Add**. **Move** is on when you open a board: drag a player to where you want them.', '[data-tool="select"]'),
     st('**Pass**, **Run**, **Dribble**, **Press** and **Shoot** each draw an arrow: pick the tool, then drag on the pitch from the start to the end. **Shoot** is red, solid and thick. The tool stays on, so tap **Move** again when you have finished drawing.', '[data-tool="arrow:shot"]'),
-    st('**Tap anything** and a bar takes the place of the tools at the bottom, so nothing on the pitch is covered. On a player it has **who they are** (tap to swap for another squad player; it changes every frame), **Details**, a **lock** (stops them being dragged until you unlock) and **Delete**. On an arrow it has the types (Pass, Run, Dribble, Shoot, Press), a **lock** and **Delete**. On the ball or kit it has **Delete**. Every bar has **×** to close it and bring the tools back. Tapping empty pitch or anywhere outside the bar does the same.', '#toolbar'),
+    st('Tap a marker and choose **Assign player**. Leave positions unnamed for a tactical sketch. **Change player** lets you replace a name or remove it without deleting the position. Choose which frames to change. If someone already has a position, check the proposed changes before applying them.'),
     st('To keep an arrow in the same place on the frames after this one, tap it and tap its **lock**. It is copied onto the later frames and onto any frame you add, and stays on screen when you play the board through. **Frame** > **Keep all this frame’s arrows on the next frames** locks them all at once.'),
     st('**Add** opens a sheet: **Opponent**, **Ball**, **Keeper**, **Cone**, **Mannequin**, **Label**, and any squad player who is not on the pitch. Pick one, then tap the pitch where it goes. Opponent, Ball, Keeper, Label and players switch back to Move by themselves; for cones tap **Move** when you are done.', '#addB'),
     st('Tap a player and choose **Give ball** to set up a pass. Choose a move, then tap its start and end or drag. **Play** previews a move on a single frame. **Next frame** applies the arrows straight away. With no arrows it keeps the positions so you can drag players into place.', '#advance'),
@@ -132,15 +132,15 @@ const board = params => ({
     st('**Zoom** magnifies the pitch (arrow buttons appear so you can move around it). The button that says **Upright** or **Sideways** turns the pitch the other way. **Undo** and **Redo** step back and forward through everything you changed, including swaps, shapes and new frames.', '[data-act="zoom"]'),
     st(`**Opposition** (the dropdown under the pitch): pick a shape and all ${FZ() ? 'five' : 'eleven'} opponents go on every frame, with their positions on them. Pick **None** to take them off every frame. If you have moved any of them, it asks first, so you don’t lose that by accident.`, '#oppSel'),
     st(`**Shapes**: one tap puts all ${FZ() ? 'five opponents on every frame in a shape (diamond, box, 3-1, 4-0, presses and the fly keeper)' : 'eleven opponents on every frame in a shape (4-4-2, 4-3-3, 5-3-2 and others)'}, with their positions shown on them if you want. **Take the opponents off** clears them from every frame. Underneath, one tap puts our team into a formation on this frame, keeping the same players on where it can. Arrows and the ball stay where they are.`, '[data-act="shape"]'),
-    st('The **inspector** under the pitch (beside it on a laptop) shows the same things as the bar, with more room: **Swap for** another player from the squad (it changes every frame of the board), **Take off the pitch**, and a text box for an opponent’s number or a label’s words. **Details** in the bar opens it too.', '#insp'),
-    st('The **bench chips** in the inspector (“Not on the pitch · tap to bring on”) and under **Add** are squad players who are not in this frame. From the inspector, tap one to put them on at once; from Add, pick one and tap where they go.', '#insp'),
+    st('**Players** lists the positions in this frame. **Add** lets you place a new position or a squad player. On a blank pitch tap **Add**, choose a position and tap the pitch.', '#lineup'),
+    st('To add someone to an empty space, choose a squad player in **Add** and tap the pitch. To fill an existing position, tap the marker and choose **Assign player**.', '#insp'),
     st('**Image** saves the pitch as a picture, **Print** prints every frame, and **Link** makes a private staff link (it needs cloud sync).', '[data-act="png"]'),
     ...((b => b && b.type === 'setpiece' ? [
       st('**Routine** (set-piece boards): the number, name, type, side, the **call** you shout, and the **taker**. These are what the Set pieces list and the bench sheet show. The taker is a squad player, or “Player N” if you have not picked one.', '#routine'),
       st(`**Everyone’s job** is one line per player on frame 1: what they do on this routine. A player with a link sees their own line on their page. Untick **Add to bench sheet** to leave the routine off the bench sheet.`, '#rJobs'),
       ...(FZ() ? [st('**For position** (Board settings) ties a board to one position, so only players in that position see it on their page.', '#bPos')] : [])
     ] : [])(params && S.get(params[0]))),
-    st('**Show on player pages** is in **Board settings** at the bottom. When it is ticked, players with a link can see this board on their page (the “Boards marked show on player pages” tick in Squad must be on too). It sends every frame’s coaching notes and names every player on the board, so write the notes for the players, not about them. Tap **Update player pages** (on a match plan) or **Update all** (in Squad) to send changes.', '#bSP')
+    st('**Show on player pages** is in **Board settings** at the bottom. When it is ticked, players with a link can see this board on their page (the “Boards marked show on player pages” tick in Squad must be on too). It sends every frame’s coaching notes and includes assigned player names, so write the notes for the players, not about them. Tap **Update player pages** (on a match plan) or **Update all** (in Squad) to send changes.', '#bSP')
   ]
 });
 
@@ -248,7 +248,7 @@ const session = params => {
       st('Open **Principles** and tap the ones this session is about. If the session is in a block, the block’s principles are already ticked.', '#sessionPrinciples'),
       st('**Carried forward**: the one thing you decided to change in your last review. Tick **This session acts on it**, then say **How**: which practice, which players, what will look different. The next review asks whether you did it.', when(lc, 'addresses')),
       st('**What I’m looking for tonight**: two or three things you could see or count. The review asks whether you saw them.', 'lookFor'),
-      st('**Focus players** (tap the row to open it): pick one or two and the goal you are working on with them (it shows in brackets). Then write what you will watch for and what you will say to them.', '#focusChips'),
+    st('Choose **Focus players** to record whose development you are working on. For an individual practice, expand the drill and choose **Make a copy for this session**.', '#focusChips'),
       st('**Running order**: each practice is a row with its minutes. Tap a row to open it: the picture opens the drill (Back brings you here), the arrow moves it up and the cross removes it. **Add a practice** (or **Create your own** on an empty session) chooses from your drills or designs a new one.', '[data-act="add"]'),
       st('**Pick a template** (or **Pick from templates**) opens the library for this session: drop in a whole session from top coaches, or single practices.', '#sessTpl'),
       st('Each practice has **Minutes** and **Talk**. Talk is the time you expect to spend explaining, stopping and setting up. Ball rolling is minutes minus talk, as a percentage. The England DNA aim is 70% or more. The figure above the list adds it up, and the strip shows how the time splits.', '#rollPill'),
@@ -585,7 +585,7 @@ const setpieces = () => ({
   steps: [
     st('**Attacking** and **Defending** switch the list. The chips under them narrow it to one kind of restart: ' + (FZ() ? 'kick-ins, corners, free kicks, 10 m and penalties, kick-offs' : 'corners, free kicks, throw-ins, penalties') + '.', '#spSide'),
     st('**Our routines** are numbered. Each row shows the type, the call and the taker. Tap one to open it in the board editor.', when(T() && S.boards(T()).some(b => b.type === 'setpiece'), '#spList')),
-    st('**New routine** asks for a name, the type and which side it is for, then opens the board with your team on it. Frame 1 is the set-up, frame 2 the move, frame 3 the finish.', '#spNew'),
+    st('**New routine** creates the starting positions. Choose a marker to assign a name. Add jobs in the first frame. Turn on **Show on player pages** only when you are ready.', '#spNew'),
     st('**Bench sheet** is one page of routines to print or hold up on the bench: a page for attacking, one for defending.', '#spBench'),
     FZ() ? st('**From the library**: seven routines laid out in the FIFA Futsal Coaching Manual and the FIFA Technical Study Group report on the 2024 World Cup. **Copy** makes your own routine, numbered next, with the source’s diagram as frame 1, each player’s job where the source names one, and the source shown. The library version never changes.', '#spLib')
       : st('**From the library** is empty for football for now. We only add a routine when a published coaching source lays out who does what, and the football sources checked so far describe routines in words without positions. Draw your own.', '#spNoLib'),

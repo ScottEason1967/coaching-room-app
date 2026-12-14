@@ -50,7 +50,8 @@ async def main():
         r=await rec(pg,'bd-shape'); print('frames now',len(r['frames']))
         # 6 tap token -> inspector swap
         a=await center(pg,'[data-id="u0"] circle:nth-child(2)'); await tap(cdp,a); await pg.wait_for_timeout(300)
-        await pg.select_option('#swap','pl-13'); await pg.wait_for_timeout(900)
+        await pg.click('#swap'); await pg.select_option('#assignmentScope', 'all')
+        await pg.click('[data-swap="pl-13"]'); await pg.click('#applyPlayer'); await pg.wait_for_timeout(900)
         r=await rec(pg,'bd-shape'); print('GK swapped to', [i['pid'] for i in r['frames'][-1]['items'] if i['id']=='u0'])
         allf=[[i['pid'] for i in f['items'] if i.get('kind')=='us' and i['pid'] in ('pl-1','pl-13')] for f in r['frames']]
         print('swap made on the last frame applies to every frame:', all(x==['pl-13'] for x in allf), allf)

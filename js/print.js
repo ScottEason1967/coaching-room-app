@@ -1,3 +1,4 @@
+import { drillPicture } from './assignment.js';
 // Printable pages (A4). Uses the browser's print dialog, which also saves as PDF.
 import * as S from './store.js';
 import { PHASES, INTERVENTIONS, CORNERS, TAGS, DIRECTION, tagsFor } from './store.js';
@@ -45,7 +46,7 @@ export function drillHtml(d, T, mins, talk) {
   const ps = S.drillLinks(d, T).map(S.get).filter(Boolean);
   const corners = Object.entries(CORNERS).filter(([k]) => ((d.corners || {})[k] || '').trim()).map(([k, l]) => `<b>${l}:</b> ${esc(d.corners[k])}`).join('<br>');
   return `<div class="avoid"><h2>${esc(d.name)} <span style="font-weight:500;font-size:11pt;text-transform:none">${esc(d.type || '')}${mins ? ` · ${mins} min` : ''}${talk ? ` (talk ${talk})` : ''}</span></h2>
-  <table><tr><td style="width:52%">${drillSvg(d, { style: 'width:100%;max-height:95mm' })}</td><td>
+  <table><tr><td style="width:52%">${drillSvg(drillPicture(d,T), { style: 'width:100%;max-height:95mm' })}</td><td>
     <b>Objective</b><br>${nl2br(d.objective)}<br><br>
     <b>Principles</b><br>${ps.map(p => esc(p.title)).join('<br>') || '—'}<br><br>
     <b>Players</b> ${esc(d.players || '')} · <b>Area</b> ${esc(d.w)} x ${esc(d.h)} m${(d.interventions || []).length ? `<br><br><b>Interventions</b><br>${d.interventions.map(k => esc(INTERVENTIONS[k] || k)).join(', ')}` : ''}

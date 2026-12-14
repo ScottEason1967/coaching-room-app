@@ -1,3 +1,4 @@
+import { drillPicture } from '../assignment.js';
 // Links with PINs for staff (session, match, board) and players (their own page).
 // Each link holds a snapshot of only what's meant to be shared. Health data,
 // staff notes and other players' profiles are never included.
@@ -13,7 +14,7 @@ import { roleContent } from '../roles.js';
 import { jobsFor, routineLine, kindLabel, takerLabel } from '../setpieces.js';
 
 const teamInfo = T => { const t = S.get(T) || {}; return { name: t.name || '', season: t.season || '', logo: badgeSrc(t), sport: t.sport || 'football' }; };
-const drillOut = (d, T) => ({ name: d.name, type: d.type, w: d.w, h: d.h, preset: d.preset, items: d.items || [], arrows: d.arrows || [], objective: d.objective, org: d.org, how: d.how, points: d.points, prog: d.prog, reg: d.reg, players: d.players, transition: d.transition || '', success: d.success || '', questions: d.questions || '', principles: S.drillLinks(d, T).map(S.get).filter(Boolean).map(p => p.title) });
+const drillOut = (d, T) => ({ name: d.name, type: d.type, w: d.w, h: d.h, preset: d.preset, items: drillPicture(d,T).items, arrows: d.arrows || [], objective: d.objective, org: d.org, how: d.how, points: d.points, prog: d.prog, reg: d.reg, players: d.players, transition: d.transition || '', success: d.success || '', questions: d.questions || '', principles: S.drillLinks(d, T).map(S.get).filter(Boolean).map(p => p.title) });
 const boardOut = b => ({ name: b.name, type: b.type, ...(b.type === 'setpiece' ? { sp: { num: b.spNum || '', line: routineLine(b), call: b.spCall || '', kind: kindLabel(S.get(b.team), b.spKind) } } : {}), frames: b.frames.map(f => ({ name: f.name, phase: f.phase, notes: f.notes, items: f.items, arrows: f.arrows })) });
 function playersFor(boards, T) {
   const pm = S.playerMap(T); const out = {};
@@ -105,6 +106,7 @@ export function shareSheet(kind, rec) {
   const sh = rec.share || {};
   const url = sh.token ? cloud.shareUrl(sh.token) : '';
   const el = sheet(`<div class="stack"><div class="h2">${kind === 'player' ? 'Player page' : 'Share with staff'}</div>
+    ${kind==='session'?'<p class="small muted">Staff can see the session notes and any players named in the practice diagrams.</p>':kind==='board'?'<p class="small muted">Staff can see all frames, coaching notes and assigned player names.</p>':''}
     ${!ready ? `<div class="card inset small">${cloud.configured() ? 'Sign in to cloud sync first. Links live online so people can open them on their own phones.' : 'Links need cloud sync switched on. The README explains the one-off setup (about 15 minutes).'} <a href="#/cloud" id="goCloud">Cloud sync settings</a></div>`
       : !sh.token ? `<p class="small muted" style="margin:0">Creates a private link for ${who}. They need the link and a 4-digit PIN. Five wrong PINs locks the link for 15 minutes.${kind === 'player' ? ' The page shows their development goals, your agreed principles, the next match (their instruction and the keys) and set-piece boards you’ve marked for players' + ((S.get(rec.team) || {}).sport === 'futsal' ? ', with the role card for their position and their own jobs in your set pieces' : ' and their own jobs in your set pieces') + '. Never your private notes.' : ''}</p>
         <button class="btn pri" id="shMake">${icon('link')}Create link and PIN</button>`

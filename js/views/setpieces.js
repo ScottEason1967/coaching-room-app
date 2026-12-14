@@ -21,8 +21,8 @@ export function newRoutineSheet(T, side, kind, go) {
   seg('#nrK', v => k = v); seg('#nrS', v => sd = v);
   el.querySelector('#nrC').onclick = closeSheet;
   el.querySelector('#nrM').onclick = () => {
-    const n = nextNum(T); const fr = newBoardFrame(T, t.formation, ''); fr.name = 'Setup'; fr.phase = 'sp';
-    const b = S.create('board', T, { name: el.querySelector('#nrN').value.trim() || 'Routine ' + n, type: 'setpiece', sharePlayers: true, bench: true, spNum: n, spKind: k, spSide: sd, spCall: '', spTaker: '', spJobs: {}, frames: [fr] });
+    const n = nextNum(T); const fr = newBoardFrame(T, t.formation, '',true); fr.name = 'Setup'; fr.phase = 'sp';
+    const b = S.create('board', T, { name: el.querySelector('#nrN').value.trim() || 'Routine ' + n, type: 'setpiece', sharePlayers: false, bench: true, spNum: n, spKind: k, spSide: sd, spCall: '', spTaker: '', spJobs: {}, frames: [fr] });
     closeSheet(); go ? go(b) : (location.hash = '#/board/' + b.id);
   };
 }
@@ -49,7 +49,7 @@ export default function setPieces(el, params, ctx) {
         : `<div class="empty" id="spNoLib">No football set-piece routines in the library yet. We only add a routine when a published coaching source lays out who does what, so the library stays empty until then. Draw your own above.</div>`}`
       : `<p class="small muted" style="margin:0">Defending routines are your own: who marks whom, who blocks the lanes, who goes to the edge of the area. Library routines are all attacking.</p>`}
     ${trn.length ? `<div class="eyebrow">Training them</div><div class="list" id="spTrain">${trn.map(p => `<a class="item" href="#/idea/${p.id}"><span class="grow"><span class="t" style="display:block">${esc(p.name)}</span><span class="s">${esc((p.src.role || '').split(',')[0].replace(/ \(.*\)$/, '') || p.src.who)}</span></span><span class="chev" aria-hidden="true">›</span></a>`).join('')}</div>` : ''}
-    <p class="tiny muted" style="margin:0">Each routine uses the diagram editor (frames, numbered players, arrows) and shows each player their own job on their page.</p></div>`;
+    <p class="tiny muted" style="margin:0">Assign players in the first frame to give them individual jobs. New routines stay off player pages until you enable sharing.</p></div>`;
   actions(el, {
     side: k => { S.setMeta('spSide', k); ctx.refresh(); },
     kind: k => { S.setMeta('spKind', k); ctx.refresh(); },

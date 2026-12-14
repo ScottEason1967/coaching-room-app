@@ -17,7 +17,7 @@ function make(T, name, frame) {
 export function newSketch(T = S.team() && S.team().id) {
   if (!T) return null;
   if (!canCreate(T)) { toast('You can look but not change this team'); return null; }
-  return make(T, '', newBoardFrame(T, S.get(T).formation, ''));
+  return make(T, '', newBoardFrame(T, S.get(T).formation, '', true));
 }
 export const blankFrame = () => ({ id: uid(), name: 'Frame 1', phase: '', notes: '', items: [], arrows: [], oppShape: '' });
 
@@ -25,17 +25,18 @@ export const blankFrame = () => ({ id: uid(), name: 'Frame 1', phase: '', notes:
 export function startFrom(kind, T = S.team().id) {
   if (!canCreate(T)) { toast('You can look but not change this team'); return; }
   const t = S.get(T); const P = pack(t);
+  if (kind === 'squad') return make(T, 'Squad line-up', newBoardFrame(T, t.formation, ''));
   if (kind === 'blank') return make(T, '', blankFrame());
   if (kind === 'setpiece') return newRoutineSheet(T, 'att', '');
   if (kind === 'power') {
-    const f = newBoardFrame(T, '5 v 4 (power play)', 'Low block (4-0)'); return make(T, 'Power play', f);
+    const f = newBoardFrame(T, '5 v 4 (power play)', 'Low block (4-0)',true); return make(T, 'Power play', f);
   }
   const mine = kind === 'shape'; const list = Object.keys(mine ? P.systems : P.oppShapes);
   const el = sheet(`<div class="stack" id="${mine ? 'shapeSheet' : 'againstSheet'}"><div class="h2">${mine ? 'Our shape' : 'Against their shape'}</div>
-    <div class="small muted" style="margin-top:-6px">${mine ? 'Your team in the shape you pick.' : 'Your team in its usual shape, with them in the formation you pick.'}</div>
+    <div class="small muted" style="margin-top:-6px">${mine ? 'Start with positions. Tap any marker to assign a squad player.' : 'Start with unnamed positions against the opposition shape you choose.'}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap">${list.map(f => `<button class="btn" data-shape="${esc(f)}" style="min-width:84px">${esc(f.replace(' (6 + two 8s)', '').replace(' (block)', ' block'))}</button>`).join('')}</div>
     <button class="btn" id="shX">Cancel</button></div>`);
   el.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => { const f = b.dataset.shape; closeSheet();
-    make(T, mine ? f.replace(/ \(.*\)$/, '') : 'Against ' + f.replace(/ \(.*\)$/, ''), newBoardFrame(T, mine ? f : t.formation, mine ? '' : f)); });
+    make(T, mine ? f.replace(/ \(.*\)$/, '') : 'Against ' + f.replace(/ \(.*\)$/, ''), newBoardFrame(T, mine ? f : t.formation, mine ? '' : f,true)); });
   el.querySelector('#shX').onclick = closeSheet;
 }

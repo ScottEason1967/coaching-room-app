@@ -11,7 +11,12 @@ import { nextNum } from '../setpieces.js';
 export function frameToDrill(b, f, name) {
   const pm = S.playerMap(b.team);
   const items = (f.items || []).map(it => {
-    if (it.kind === 'us') { const p = pm[it.pid]; return { id: uid(), kind: p && p.pos === pack(S.get(b.team)).keeper ? 'gk' : 'att', x: it.x, y: it.y, label: p ? String(p.num) : '' }; }
+    if (it.kind === 'us') {
+      const p=pm[it.pid];
+      const keeper=(it.role || p?.pos)===pack(S.get(b.team)).keeper;
+      return {id:uid(),kind:keeper?'gk':'att',x:it.x,y:it.y,role:it.role,
+        label:it.label||String(it.slotNumber||''),...(p?{assignments:{[b.team]:it.pid}}:{})};
+    }
     if (it.kind === 'opp') return { id: uid(), kind: 'def', x: it.x, y: it.y, label: it.label || '' };
     if (['ball', 'text', 'cone', 'mannequin'].includes(it.kind)) return { ...clone(it), id: uid() };
     return null;
@@ -26,18 +31,18 @@ export function frameToDrill(b, f, name) {
 // "Save to" for a tactics sketch.
 export function saveBoardSketch(b, frameIndex) {
   const T = b.team; const ps = S.principles(T); const td = today();
-  const ms = S.matches(T).filter(m => !m.date || m.date >= td).reverse();
+  const ms = S.matches(T).filter(m => !m.cancelled && (!m.date || m.date >= td)).reverse();
   const el = sheet(`<div class="stack" id="saveTo"><div class="h2">Save this sketch</div>
     <label class="field"><span>Name</span><input type="text" id="svN" value="${esc(/^Sketch \d+$/.test(b.name) ? '' : b.name)}" placeholder="e.g. Corner: inswinger to the back post"></label>
     <div class="list">
-      <button class="item" data-to="setpiece"><span class="badge-num" style="background:var(--surface2);color:var(--text2)">${icon('flag', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">A set piece</span><span class="s">Kept with your saved boards, ready to attach to a match plan</span></span></button>
+      <button class="item" data-to="setpiece"><span class="badge-num" style="background:var(--surface2);color:var(--text2)">${icon('flag', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">A set piece</span><span class="s">Keep it private until you choose to show it on player pages</span></span></button>
       <button class="item" data-to="phase"><span class="badge-num" style="background:var(--surface2);color:var(--text2)">${icon('board', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">A shape or phase of play</span><span class="s">Kept with your saved boards</span></span></button>
       <button class="item" data-to="principle"><span class="badge-num" style="background:var(--surface2);color:var(--text2)">${icon('model', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">The picture for a principle</span><span class="s">Shows on the principle in your game model</span></span></button>
       <button class="item" data-to="match"><span class="badge-num" style="background:var(--surface2);color:var(--text2)">${icon('match', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">A match day plan</span><span class="s">Goes on the plan’s boards and prints with it</span></span></button>
-      <button class="item" data-to="drill"><span class="badge-num" style="background:var(--surface2);color:var(--text2)">${icon('training', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">A new drill</span><span class="s">This frame on a full pitch, in your drills to edit</span></span></button>
+      <button class="item" data-to="drill"><span class="badge-num" style="background:var(--surface2);color:var(--text2)">${icon('training', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">A new drill</span><span class="s">Copy this frame and its player assignments into a drill. Keep the original sketch.</span></span></button>
     </div><div id="svPick"></div><button class="btn" id="svX">Cancel</button></div>`);
   const name = () => el.querySelector('#svN').value.trim();
-  const keep = type => { b.type = type; if (name()) b.name = name(); if (type === 'setpiece') { b.sharePlayers = true; if (!b.spNum) b.spNum = nextNum(T); if (!b.spSide) b.spSide = 'att'; if (b.bench == null) b.bench = true; } S.put(b); };
+  const keep = type => { b.type = type; if (name()) b.name = name(); if (type === 'setpiece') { b.sharePlayers = false; if (!b.spNum) b.spNum = nextNum(T); if (!b.spSide) b.spSide = 'att'; if (b.bench == null) b.bench = true; } S.put(b); };
   const pick = (title, rows, onPick) => {
     el.querySelector('#svPick').innerHTML = `<div class="eyebrow" style="margin:6px 0">${esc(title)}</div>${rows.length ? `<div class="list">${rows.map(([id, t, s]) => `<button class="item" data-pk="${id}"><span class="grow"><span class="t" style="display:block">${esc(t)}</span><span class="s">${esc(s)}</span></span></button>`).join('')}</div>` : '<div class="empty">Nothing to pick yet.</div>'}`;
     el.querySelectorAll('[data-pk]').forEach(x => x.onclick = () => onPick(x.dataset.pk));
