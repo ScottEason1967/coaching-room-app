@@ -65,15 +65,23 @@ export const DONE = [[2, 'Yes', 'good'], [1, 'Partly', 'part'], [0, 'No', 'no']]
 export const CPD_TYPES = ['Course', 'Workshop / webinar', 'Observation of another coach', 'Mentor conversation', 'Reading / video', 'Coaching (outside this team)', 'Other'];
 
 /* ---------- Persistence ---------- */
-let saveT;
+let saveT, loaded=false, failed=false;
 function persist() {
   clearTimeout(saveT);
-  saveT = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(db)); }
-    catch (e) { console.error('save failed', e); emit('savefail'); }
-  }, 150);
+  saveT=setTimeout(flush,150);
 }
-export function flush() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+export function flush() {
+  clearTimeout(saveT);
+  if (!loaded) return false;
+  try {
+    localStorage.setItem(KEY,JSON.stringify(db));
+    if(failed){ failed=false; emit('saved'); }
+    return true;
+  } catch (e) {
+    failed=true; console.error('save failed',e); emit('savefail'); return false;
+  }
+}
+export const rawLocal=()=>localStorage.getItem(KEY);
 window.addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
@@ -81,7 +89,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 // without an account (one device) or the cloud settings ask for it (the tests). A real account never
 // gets it: a new coach starts by setting up their own team, and an existing one pulls theirs.
 export function load({ example = true } = {}) {
-  try { const r = localStorage.getItem(KEY); if (r) db = JSON.parse(r); } catch (e) { console.error(e); }
+  // Never let a failed load turn the next pagehide into an empty overwrite.
+  loaded=false;
+  const raw=rawLocal();
+  if(raw!==null){
+    const data=JSON.parse(raw);
+    if(!isObj(data) || !isObj(data.recs) || Object.values(data.recs).some(r=>!isObj(r) || !r.id || !r.kind))
+      throw Error('Unreadable local records');
+    db=data;
+  }
   db.recs ||= {}; db.dirty ||= {}; db.meta ||= {}; db.pend ||= {};
   // First run with field-by-field merging: what is on this device now is the starting point,
   // so the next edit stamps only the fields it changes.
@@ -91,6 +107,7 @@ export function load({ example = true } = {}) {
   migrateWng();
   tidySeed();
   if (!db.meta.activeTeam || !get(db.meta.activeTeam)) db.meta.activeTeam = (teams()[0] || {}).id || null;
+  loaded=true;
 }
 export const meta = () => db.meta;
 // Another account signed in on this device: start again with nothing, then the pull fills it.
@@ -157,7 +174,7 @@ export function put(rec, { quiet } = {}) {
 export function create(kind, team, fields) {
   return put({ id: uid(), kind, team: team ?? null, created: today(), ...fields });
 }
-export function del(id) { const r = db.recs[id]; if (!r) return; r.del = true; put(r); }
+export function del(id) { const r = db.recs[id]; if (!r) return; if(!canEdit(r)){ emit('readonly'); return; } r.del = true; put(r); }
 
 /* ---------- Sync hooks (used by cloud.js) ---------- */
 // A record must be stored under its own id. Two ways that broke on some devices: a copy of the
@@ -345,11 +362,39 @@ export function noteRejected(local) {
 export const conflicts = () => db.meta.conflicts || [];
 export function dropConflict(id) { db.meta.conflicts = (db.meta.conflicts || []).filter(c => c.id !== id); persist(); }
 export function exportAll() { return JSON.stringify({ app: 'coaching-room', v: 1, exported: new Date().toISOString(), recs: Object.values(db.recs) }, null, 1); }
+function checkBackup(text) {
+  const file=JSON.parse(text);
+  if(file?.app!=='coaching-room' || file.v!==1 || !Array.isArray(file.recs)) throw Error('Choose a Coaching Room version 1 backup.');
+  const ids=new Set(), changes=[];
+  for (const rec of file.recs) {
+    if(!isObj(rec) || typeof rec.id!=='string' || !rec.id || rec.id in Object.prototype ||
+       ids.has(rec.id) || typeof rec.kind!=='string' || !rec.kind || typeof rec.upd!=='string' ||
+       !Number.isFinite(Date.parse(rec.upd))) throw Error('Invalid or duplicate record. Nothing restored.');
+    ids.add(rec.id);
+    const old=db.recs[rec.id];
+    if(old && old.kind!==rec.kind) throw Error('Record types conflict. Nothing restored.');
+    if(!rec.del && rec.kind==='board' && (!Array.isArray(rec.frames) || !rec.frames.length ||
+        rec.frames.some(f=>!Array.isArray(f?.items)||!Array.isArray(f?.arrows)))) throw Error('Incomplete board. Nothing restored.');
+    if(!canEdit(rec) || (old && !canEdit(old))) continue;
+    if(!old || rec.upd>old.upd) changes.push(rec);
+  }
+  return changes;
+}
+export function previewImport(text) {
+  const changes=checkBackup(text);
+  return {count:changes.length,removed:changes.filter(r=>r.del && get(r.id)).length};
+}
 export function importAll(text) {
-  const o = JSON.parse(text); if (!o || !Array.isArray(o.recs)) throw new Error('Not a Coaching Room backup');
-  let n = 0;
-  o.recs.forEach(r => { if (!r.id || !r.kind) return; const cur = db.recs[r.id]; if (!cur || (r.upd || '') > (cur.upd || '')) { db.recs[r.id] = r; db.dirty[r.id] = 1; n++; } });
-  persist(); emit('local'); return n;
+  const changes=checkBackup(text);
+  if(!changes.length) return 0;
+  const next={...db,recs:{...db.recs},dirty:{...db.dirty},base:{...db.base}};
+  for(const rec of changes){
+    next.recs[rec.id]=rec; next.dirty[rec.id]=1; next.base[rec.id]=clone(rec);
+  }
+  if(!loaded) throw Error('Local data is unavailable.');
+  try { localStorage.setItem(KEY,JSON.stringify(next)); }
+  catch { throw Error('Could not save this backup. Check available storage. Nothing restored.'); }
+  clearTimeout(saveT); db=next; emit('local'); return changes.length;
 }
 
 /* ---------- Queries ---------- */

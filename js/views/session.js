@@ -20,12 +20,12 @@ export function createSession(T, extra = {}) {
     if (days.size) { let n = 0; while (n < 14 && (taken.has(d) || !days.has(new Date(d + 'T12:00').getDay()))) { d = addDays(d, 1); n++; } }
     while (taken.has(d)) d = addDays(d, 1);
     const lc = S.lastChange(T);
-    const blk = S.blockFor(T, d);
+    const blk = S.blockFor(T, extra.date || d);
     return S.create('session', T, { date: d, time: '', venue: '', length: 90, theme: '', principleIds: blk ? (blk.principleIds || []).slice() : [], blocks: [], injuryPrev: false, addresses: false, addressesHow: '', matchPrep: false, lookFor: '', focusIds: [], focusHow: '', staff: '', notes: '', fromReview: lc ? lc.id : null, ...extra });
 }
-export function newSession() {
+export function newSession(date) {
   const T = S.team().id;
-  reviewGate(T, () => { const s = createSession(T); location.hash = '#/session/' + s.id; }, 'plan a new session');
+  reviewGate(T, () => { const s = createSession(T, date ? {date} : {}); location.hash = '#/session/' + s.id; }, 'plan a new session');
 }
 
 const OPEN = new Set();
@@ -78,6 +78,7 @@ export default function sessionView(el, [id], ctx) {
       ${s.addresses ? `<label class="field"><span>How: which practice, which players, what will look different</span><textarea data-f="addressesHow" style="min-height:56px"></textarea></label>` : ''}</div>` : ''}
 
     <div class="stack tight" id="running" style="gap:6px">
+      <div id="sessionClock"></div>
       <div class="ghead"><span>Running order</span><span id="rollPill" class="mono" style="${st.total && st.rolling < 70 ? 'color:#8A6A00' : ''}">${roll(st)}</span></div>
       <div class="gl">
         ${s.blocks.length ? `<div class="minstrip" aria-hidden="true">${s.blocks.map(b => `<span style="flex:${Math.max(1, +b.minutes || 0)}"></span>`).join('')}</div>` : ''}
@@ -118,7 +119,29 @@ export default function sessionView(el, [id], ctx) {
   el.querySelectorAll('details[data-fold]').forEach(d => d.addEventListener('toggle', () => { const k = s.id + ':' + d.dataset.fold; if (d.open) OPEN.add(k); else OPEN.delete(k); }));
   const chal = () => paintChal(el, sessionChallenges(s, T), 'Session check', '', { rec: s, save: () => S.put(s), repaint: () => chal() });
   chal();
+  function schedule() {
+    const host=el.querySelector('#sessionClock');
+    const time=/^([01]?\d|2[0-3])[:.]([0-5]\d)$/.exec((s.time||'').trim());
+    const base=time ? +time[1]*60 + +time[2] : 0;
+    const stamp=n=>time ? [Math.floor(n/60)%24,n%60].map(v=>String(v).padStart(2,'0')).join(':') : '+'+n+' min';
+    let elapsed=0;
+    const rows=s.blocks.map((block,i)=>{
+      const before=elapsed;
+      elapsed+=Math.max(0,Math.round(+block.minutes||0));
+      const issue=+block.minutes<=0 || +block.talk>+block.minutes || +block.talk<0;
+      return `<button type="button" data-step="${i}"><time>${stamp(base+before)}</time><span>${esc(S.get(block.drillId)?.name || 'Missing drill')}</span><b>${issue?'Check timing':(+block.minutes||0)+' min'}</b></button>`;
+    });
+    const gap=(+s.length||0)-elapsed;
+    host.innerHTML=rows.length ? `<div class="runOrder"><div><strong>${time?'Finish '+stamp(base+elapsed):elapsed+' minutes'}</strong><b class="${gap<0?'over':''}">${gap===0?'On time':Math.abs(gap)+(gap>0?' min spare':' min over')}</b></div>${rows.join('')}</div>` : '';
+    host.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+      const target=el.querySelectorAll('#running details')[+b.dataset.step];
+      if(target){ target.open=true; target.querySelector('summary').focus(); target.scrollIntoView({block:'center'}); }
+    });
+    el.querySelectorAll('#running .minstrip span').forEach((node,i)=>node.style.flex=Math.max(1,+s.blocks[i].minutes||0));
+  }
+  schedule();
   bindFields(el, s, (p) => {
+    if (p==='time' || p==='length' || p.startsWith('blocks.')) schedule();
     save(); chal();
     if (p === 'theme') { const t = document.getElementById('bandTitle'); if (t) t.textContent = s.theme || 'New session'; }
     if (p === 'time' || p === 'venue') top();

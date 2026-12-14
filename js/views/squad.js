@@ -23,7 +23,8 @@ export default function squad(el, params, ctx) {
       return `<div class="tband lite" id="squadSum"><div class="tunits">${UN.map(([k, lab]) => `<span class="tunit ${k === 'gk' ? 'gk' : ''}"><b>${ps.filter(p => U[p.pos] === k).length}</b>${esc(lab)}</span>`).join('')}${none ? `<span class="tunit none"><b>${none}</b>No position</span>` : ''}</div>
         <div class="row between" style="gap:10px"><div class="small">${c ? `<b>Captain</b> ${esc(c.name)}` : '<span class="muted">No captain picked</span>'}${v ? ` · <b>Vice</b> ${esc(v.name)}` : ''}</div><div class="row" style="gap:8px"><button class="btn" data-act="import">Paste a list</button><button class="btn pri" data-act="add">${icon('plus')}Add player</button></div></div></div>`; })()
       : `<div class="row" style="gap:8px"><button class="btn" data-act="import">Paste a list</button><button class="btn pri" data-act="add">${icon('plus')}Add player</button></div>`}
-    ${ps.length ? `<div class="list" id="squadList">${ps.map(p => { const g = (p.goals || []).filter(x => x.status === 'on').length;
+    ${ps.length ? `<div class="rosterSearch"><input type="search" aria-label="Find a player" placeholder="Name, number or position"><select aria-label="Development goals"><option value="all">All players</option><option value="active">Active goal</option><option value="none">No active goal</option></select><small role="status"></small></div>
+    <div class="list" id="squadList">${ps.map(p => { const g = (p.goals || []).filter(x => x.status === 'on').length;
       return `<div class="item" style="cursor:default"><a class="row nowrap grow" style="gap:12px;color:inherit;text-decoration:none;min-width:0" href="#/player/${p.id}">${avatar(S.photoOf(p.id), 40, `<span class="badge-num" style="${p.pos === 'GK' ? 'background:#2FB67A' : ''}">${esc(p.num)}</span>`)}<span class="grow" style="min-width:0"><span class="t" style="display:block">${S.photoOf(p.id) ? `<span class="muted">${esc(p.num)}</span> ` : ''}${esc(p.name)}</span><span class="s">${p.capt ? `<b style="color:var(--text)">${p.capt === 'c' ? 'Captain' : 'Vice-captain'}</b> · ` : ''}${g ? `${g} goal${g > 1 ? 's' : ''} on the go` : 'No development goal'}</span></span>${p.share && p.share.token ? `<span class="pill ${p.share.enabled === false ? 'grey' : 'good'}">${icon('link', 'style="width:12px;height:12px"')}Link</span>` : ''}</a>
         <select data-pos="${p.id}" aria-label="Position for ${esc(p.name)}" style="width:auto;min-width:96px;flex:none">${posOptions(p.pos, PK)}</select>
         <span class="capts">${['c', 'vc'].map(v => `<button type="button" class="capt ${p.capt === v ? 'on' : ''}" data-capt="${p.id}" data-v="${v}" aria-pressed="${p.capt === v}" aria-label="${v === 'c' ? 'Captain' : 'Vice-captain'}: ${esc(p.name)}" title="${v === 'c' ? 'Captain' : 'Vice-captain'}">${v.toUpperCase()}</button>`).join('')}</span></div>`; }).join('')}</div>` : '<div class="empty">No players yet.</div>'}
@@ -41,7 +42,22 @@ export default function squad(el, params, ctx) {
       <p class="tiny muted" style="margin:0">If any players are under 18, check your club’s safeguarding policy before sending links (for example, send through a parent).</p>
     </div>
   </div></div>`;
-  el.querySelectorAll('[data-pos]').forEach(sel => sel.onchange = () => { const p = S.get(sel.dataset.pos); if (!p) return; p.pos = sel.value; S.put(p); toast(p.name + ': ' + (sel.value || 'position not set')); });
+  const search=el.querySelector('.rosterSearch');
+  function filterSquad(){
+    if(!search) return;
+    const q=search.querySelector('input').value.trim().toLowerCase();
+    const goal=search.querySelector('select').value;
+    let count=0;
+    el.querySelectorAll('#squadList>.item').forEach((node,i)=>{
+      const p=ps[i], active=(p.goals||[]).some(g=>g.status==='on');
+      const matches=[p.name,p.short,p.num,p.pos,p.pos2].join(' ').toLowerCase().includes(q);
+      node.hidden=!matches || (goal!=='all' && (goal==='active')!==active);
+      if(!node.hidden) count++;
+    });
+    search.querySelector('small').textContent=count?count+' of '+ps.length:'No matching players';
+  }
+  if(search){ search.oninput=filterSquad; filterSquad(); }
+  el.querySelectorAll('[data-pos]').forEach(sel => sel.onchange = () => { const p = S.get(sel.dataset.pos); if (!p) return; p.pos = sel.value; S.put(p); filterSquad(); toast(p.name + ': ' + (sel.value || 'position not set')); });
   el.querySelectorAll('[data-capt]').forEach(b => b.onclick = () => { const p = S.get(b.dataset.capt); if (!p) return; setCapt(T, p, p.capt === b.dataset.v ? '' : b.dataset.v); ctx.refresh(); });
   el.querySelectorAll('[data-o]').forEach(c => c.onchange = () => { t.playerShare = { ...opt, ...(t.playerShare || {}), [c.dataset.o]: c.checked }; S.put(t); });
   actions(el, {

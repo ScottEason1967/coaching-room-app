@@ -288,7 +288,14 @@ export function cloudView(el, params, ctx) {
   el.querySelector('#bEx').onclick = () => shareFile(new Blob([S.exportAll()], { type: 'application/json' }), `coaching-room-backup-${today()}.json`, 'Coaching Room backup');
   el.querySelector('#bIm').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    try { const n = S.importAll(await f.text()); toast(`Restored ${n} item${n === 1 ? '' : 's'} (newer copies kept)`); ctx.refresh(); } catch (er) { toast(er.message); }
+    e.target.value='';
+    try {
+      const text=await f.text();
+      const {count,removed}=S.previewImport(text);
+      if(!count) return toast('No newer editable records to restore.');
+      const yes=await confirmSheet('Restore backup?', `${count} records will be added or updated. ${removed} existing records will be deleted. Newer local copies will be kept. Changes can sync to other devices.`, 'Restore', true);
+      if(!yes || !el.isConnected) return;
+      const n = S.importAll(text); toast(`Restored ${n} item${n === 1 ? '' : 's'} (newer copies kept)`); ctx.refresh(); } catch (er) { toast(er.message); }
   };
   const off = () => {}; return off;
 }

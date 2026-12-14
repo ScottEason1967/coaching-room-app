@@ -7,6 +7,7 @@ const vp = document.getElementById('vp');
 const tok = location.hash.replace(/^#/, '').trim();
 const KEY = 'cr.pin.' + tok;
 let sb = null, pin = null, data = null;
+let rememberPin=false, requestId=0;
 
 function shell(inner) { vp.innerHTML = inner; }
 function brand() {
@@ -18,9 +19,9 @@ function pinScreen(msg = '') {
     <div class="h2">Enter your PIN</div><p class="small muted" style="margin:0">Your coach gave you a PIN with this link.</p>
     <form id="pf" class="stack" autocomplete="off">
       <div class="pinbox">${[0, 1, 2, 3].map(i => `<input type="tel" inputmode="numeric" autocomplete="one-time-code" aria-label="PIN digit ${i + 1}" data-i="${i}" ${i ? '' : 'autofocus'}>`).join('')}</div>
-      <label class="check" style="justify-content:center"><input type="checkbox" id="rem" checked> Remember on this phone</label>
+      <label class="check" style="justify-content:center"><input type="checkbox" id="rem"> Remember on this device</label>
       <button class="btn pri block" type="submit">Open</button>
-      <div class="small" id="pm" role="status" style="color:var(--lamp);min-height:20px">${esc(msg)}</div>
+      <div class="small" id="pm" role="status" style="color:var(--text2);min-height:20px">${esc(msg)}</div>
     </form></div>`);
   const ins = [...vp.querySelectorAll('.pinbox input')];
   ins.forEach((inp, i) => {
@@ -32,14 +33,23 @@ function pinScreen(msg = '') {
     });
     inp.addEventListener('keydown', e => { if (e.key === 'Backspace' && !inp.value && i) ins[i - 1].focus(); });
   });
-  vp.querySelector('#pf').onsubmit = e => { e.preventDefault(); const p = ins.map(x => x.value).join(''); if (p.length === 4) open(p, vp.querySelector('#rem').checked); };
+  vp.querySelector('#pf').onsubmit = e => {
+    e.preventDefault();
+    const form=e.currentTarget, p=ins.map(x=>x.value).join('');
+    if(form.dataset.busy || p.length!==4) return;
+    form.dataset.busy='1';
+    form.querySelector('button').disabled=true;
+    open(p,vp.querySelector('#rem').checked);
+  };
   setTimeout(() => ins[0].focus(), 50);
 }
 
 async function open(p, remember) {
+  const id=++requestId;
   const m = vp.querySelector('#pm'); if (m) m.textContent = 'Checking…';
   try {
     const { data: r, error } = await sb.rpc('open_share', { p_token: tok, p_pin: p });
+    if (id!==requestId) return;
     if (error) throw error;
     if (!r.ok) {
       try { localStorage.removeItem(KEY); } catch (e) {}
@@ -47,10 +57,11 @@ async function open(p, remember) {
       if (r.reason === 'locked') return pinScreen('Too many wrong PINs. Try again in 15 minutes.');
       return pinScreen(`That PIN didn’t work. ${r.left} tr${r.left === 1 ? 'y' : 'ies'} left before the link locks for 15 minutes.`);
     }
-    pin = p; data = r;
-    try { if (remember) localStorage.setItem(KEY, p); } catch (e) {}
+    pin = p; data = r; rememberPin=remember;
+    try { if (remember) localStorage.setItem(KEY, p); else localStorage.removeItem(KEY); } catch (e) {}
     render();
   } catch (e) {
+    if(id!==requestId) return;
     pinScreen(navigator.onLine ? 'Couldn’t reach the server. Try again.' : 'You’re offline. Connect and try again.');
   }
 }
@@ -108,20 +119,23 @@ function render() {
   }
   if (data.kind !== 'player') {
     const cs = data.comments || [];
-    h += `<div class="card stack tight" id="vpComments" style="margin-top:14px"><div class="h3">Comments for Joe</div>
+    h += `<div class="card stack tight" id="vpComments" style="margin-top:14px"><div class="h3">Comments for the coach</div>
       ${cs.map(c => `<div class="small" style="padding:6px 0;border-top:1px solid var(--line)"><b>${esc(c.name)}</b> <span class="tiny muted">${fmtAgo(c.at)}</span><br>${esc(c.text)}</div>`).join('')}
       <form id="cf" class="stack tight"><input type="text" id="cn" placeholder="Your name" maxlength="40"><textarea id="ct" placeholder="Question or suggestion" maxlength="1000" style="min-height:70px"></textarea><button class="btn" type="submit">Send comment</button></form></div>`;
   }
   h += `<div class="row noprint" style="margin-top:16px"><span class="tiny muted grow">Updated ${fmtAgo(data.updated_at)}</span><button class="btn sm" id="rf">Refresh</button>${data.kind !== 'player' ? '<button class="btn sm" id="pr">Print</button>' : ''}<button class="btn sm" id="lo">Lock</button></div>`;
   shell(h);
-  vp.querySelector('#rf').onclick = () => open(pin, true);
+  vp.querySelector('#rf').onclick = () => open(pin, rememberPin);
   vp.querySelector('#pr')?.addEventListener('click', () => window.print());
-  vp.querySelector('#lo').onclick = () => { try { localStorage.removeItem(KEY); } catch (e) {} pin = null; data = null; pinScreen(); };
+  vp.querySelector('#lo').onclick = () => { try { localStorage.removeItem(KEY); } catch (e) {} requestId++; rememberPin=false; pin = null; data = null; pinScreen(); };
   const phIn = vp.querySelector('#phIn'), phM = vp.querySelector('#phM');
+  const displayed=data;
   const setPhoto = async src => {
+    if(data!==displayed) return;
     phM.textContent = 'Saving…';
     const { data: r, error } = await sb.rpc('set_share_photo', { p_token: tok, p_pin: pin, p_photo: src });
     if (error || !r || !r.ok) { phM.textContent = r && r.reason === 'photo' ? 'That picture could not be used. Try another photo.' : 'Could not save. Check your signal and try again.'; return; }
+    if(data!==displayed) return;
     data.photo = r.photo || null; render();
   };
   if (phIn) phIn.onchange = async () => {
@@ -135,6 +149,7 @@ function render() {
     const name = vp.querySelector('#cn').value.trim(); try { localStorage.setItem('cr.name', name); } catch (er) {}
     const { data: r, error } = await sb.rpc('add_share_comment', { p_token: tok, p_pin: pin, p_name: name, p_text: text });
     if (error || !r.ok) { alert('Could not send the comment. Try again.'); return; }
+    if(data!==displayed) return;
     data.comments = r.comments; render();
   };
   const cn = vp.querySelector('#cn'); if (cn) { try { cn.value = localStorage.getItem('cr.name') || ''; } catch (e) {} }

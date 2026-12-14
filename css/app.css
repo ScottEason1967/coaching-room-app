@@ -778,3 +778,33 @@ body.fsmode .content{z-index:auto}
 @media (min-width:900px) and (max-width:1439px){.guide-btn .gfull{display:none}.guide-btn .gshort{display:inline}.topplus span{display:none}.topplus{padding:0 12px}}
 .hero.empty .heropic{background:transparent;padding:10px 10px 0}
 .hero.empty .herobody{align-items:flex-start;text-align:left}
+
+/* The add action stays in reach even on a long sequence. */
+.sequence{display:flex;align-items:center;gap:8px;min-width:0}
+.sequence .fchips{flex:1;min-width:0}
+.advance{display:flex;flex:none;background:var(--accent);border-radius:12px;overflow:hidden}
+.advance button{background:transparent;color:white;min-height:44px;padding:0 13px;border:0;font:600 14px Inter,sans-serif;cursor:pointer}
+.advance #nextB{display:grid;place-items:center;border-left:1px solid #ffffff66;min-width:44px}
+.advance button:hover{background:#0002}
+.advance button:focus-visible{outline:2px solid white;outline-offset:-4px}
+#moveHint{font-size:13px;line-height:18px;color:var(--text2);font-weight:500}
+#moveHint.linked{color:var(--accent)}
+#pace{width:auto;min-height:44px;padding:0 6px;border-radius:12px;font-size:14px}
+.selbar [data-bar=ball]{background:#2563eb}
+@media(max-width:560px){
+  #edtop .edb{padding:0 8px}
+  #undoB span,#redoB span{display:none}
+  #moveHint{font-size:12px;min-height:36px}
+  .advance button{padding:0 10px}
+}
+@media(max-width:370px){#testB span{display:none}}
+
+.edtools [data-tool="arrow:pass"] line{stroke:currentColor}
+.edtools [data-tool="arrow:pass"] path{fill:currentColor}
+@media(max-width:560px){
+  #sketchBar .grow{display:none}
+  #sketchBar{justify-content:flex-end;padding:6px;background:transparent;border:none}
+  #sketchBar:before{content:"Sketch";margin-right:auto;font-weight:600}
+  .selbar.docked{gap:3px;padding:4px 3px calc(4px + var(--safe-b))}
+  .selbar.docked button{padding:0 6px;font-size:12px}
+}

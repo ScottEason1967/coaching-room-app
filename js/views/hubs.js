@@ -51,7 +51,7 @@ export function teamHome(el, params, ctx) {
   const ps = S.principles(T); const agreed = ps.filter(p => p.status === 'agreed').length;
   const pl = S.players(T); const ms = S.members(T); const bs = S.boards(T).filter(b => b.type === 'sketch');
   const pm = S.playerMap(T);
-  const played = S.matches(T).filter(m => m.result && m.result.us !== '' && m.result.us != null && m.result.them !== '' && m.result.them != null);
+  const played = S.matches(T).filter(m => !m.cancelled && m.result && m.result.us !== '' && m.result.us != null && m.result.them !== '' && m.result.them != null);
   const wdl = played.reduce((a, m) => { const u = +m.result.us, th = +m.result.them; a[u > th ? 0 : u === th ? 1 : 2]++; return a; }, [0, 0, 0]);
   const stat = (n, l) => `<div class="tstat"><span class="n">${n}</span><span class="l">${l}</span></div>`;
 
@@ -113,7 +113,7 @@ export function training(el, [tab], ctx) {
     const row = s => { const st = sessionStats(s); return `<a class="item" href="#/session/${s.id}"><span class="datetile">${s.date ? new Date(s.date + 'T12:00').getDate() : '?'}<span>${s.date ? new Date(s.date + 'T12:00').toLocaleDateString('en-GB', { month: 'short' }) : ''}</span></span><span class="grow"><span class="t" style="display:block">${esc(s.theme || 'No theme yet')}</span><span class="s">${fmtD(s.date)}${s.time ? ' · ' + esc(s.time) : ''} · ${st.drills.length} drill${st.drills.length === 1 ? '' : 's'} · ${st.total} min${s.fromTemplate ? ' · from a template' : ''}</span></span>${statusPill(s, td)}</a>`; };
     const groups = bs.map(b => ({ b, ss: all.filter(s => S.blockFor(T, s.date) === b) })).filter(g => g.ss.length);
     const loose = all.filter(s => !S.blockFor(T, s.date));
-    body = `<div class="bigpicks">${bigBtn('newS', 'plus', 'Create your own', 'Start from a blank session', true, 'newSession')}${bigBtn('tplS', 'grid', 'Pick a template', 'Whole sessions from top coaches, drills included', false, 'pickSession')}</div>
+    body = `<div class="bigpicks">${bigBtn('newS', 'plus', 'Create your own', 'Start from a blank session', true, 'newSession')}${bigBtn('tplS', 'grid', 'Pick a template', 'Start with a complete session', false, 'pickSession')}</div>
       <div class="eyebrow">My sessions</div>
       ${all.length ? groups.map(g => `<div class="group card stack tight"><div class="row nowrap" style="gap:10px"><span class="pill">Block</span><a class="small grow" style="font-weight:600" href="#/block/${g.b.id}">${esc(g.b.title || 'Untitled block')}</a><span class="tiny muted">${fmtD(g.b.start)} to ${fmtD(addDays(S.blockEnd(g.b), -1))}</span></div><div class="list">${g.ss.map(row).join('')}</div></div>`).join('')
         + (loose.length ? `<div class="group card stack tight"><div class="row nowrap" style="gap:10px"><span class="pill grey">No block</span><span class="tiny muted grow">Dated outside any block in the programme</span></div><div class="list">${loose.map(row).join('')}</div></div>` : '')
@@ -121,7 +121,7 @@ export function training(el, [tab], ctx) {
   } else if (tab === 'drills') {
     const q = (S.meta().drillQ || '').toLowerCase();
     const ds = S.drills().filter(d => !q || (d.name + ' ' + d.type + ' ' + d.objective).toLowerCase().includes(q));
-    body = `<div class="bigpicks">${bigBtn('newD', 'plus', 'Create your own', 'Draw it, write it, save it as yours', true, 'newDrill')}${bigBtn('libD', 'grid', 'Pick from the library', '36 practices from top coaches', false, 'pickDrill')}</div>
+    body = `<div class="bigpicks">${bigBtn('newD', 'plus', 'Create your own', 'Draw it, write it, save it as yours', true, 'newDrill')}${bigBtn('libD', 'grid', 'Pick from the library', 'Browse practices by theme', false, 'pickDrill')}</div>
       <div class="row between"><div class="eyebrow" style="margin:0">My drills</div>${S.drills().length > 6 ? `<input type="search" id="dq" placeholder="Search my drills" value="${esc(S.meta().drillQ || '')}" style="max-width:260px">` : ''}</div>
       ${ds.length ? `<div class="grid3" id="myDrills">${ds.map(d => { const n = openCount(drillChallenges(d, T)); const lk = S.drillLinks(d, T).map(S.get).filter(Boolean);
         return `<a class="card link stack tight" href="#/drill/${d.id}" style="text-decoration:none;display:flex">${drillSvg(d, { style: 'width:100%;height:150px;border-radius:12px' })}<div class="row between nowrap"><span class="h3">${esc(d.name)}</span>${n ? `<span class="pill lamp">${n} to do</span>` : '<span class="pill good">Ready</span>'}</div><span class="tiny muted">${esc(d.type)} · ${d.minutes || '?'} min${d.tplId ? ' · from the library' : ' · your own'}${lk.length ? ' · ' + lk.map(p => esc(p.title)).join(', ') : ''}</span></a>`; }).join('')}</div>`
@@ -131,9 +131,9 @@ export function training(el, [tab], ctx) {
     body = `<div class="bigpicks">${bigBtn('newB', 'plus', 'Create your own', 'Start from a blank block', true, 'newBlock')}${bigBtn('tplB', 'grid', 'Pick a template', 'Four weeks on one theme, sessions and drills included', false, 'pickBlock')}</div>
       ${programmeHtml(T)}`;
   }
-  const ss = S.sessions(T); const wk0 = addDays(td, -((new Date(td + 'T12:00').getDay() + 6) % 7)); const wk1 = addDays(wk0, 7);
+  const ss = S.sessions(T).filter(s=>!s.cancelled); const wk0 = addDays(td, -((new Date(td + 'T12:00').getDay() + 6) % 7)); const wk1 = addDays(wk0, 7);
   const blk = S.blockFor(T, td); const bw = blk ? Math.floor((new Date(td + 'T12:00') - new Date(blk.start + 'T12:00')) / 6048e5) + 1 : 0;
-  el.innerHTML = `<div class="stack">${band('training', 'Training', blk ? 'Now: ' + esc(blk.title || 'Untitled block') : 'Programme holds sessions, sessions hold drills', [
+  el.innerHTML = `<div class="stack">${band('training', 'Training', blk ? 'Now: ' + esc(blk.title || 'Untitled block') : 'Training programme', [
     [ss.filter(s => s.date >= wk0 && s.date < wk1).length, 'Sessions this week'], [blk ? bw + '/' + (+blk.weeks || 1) : '–', blk ? 'Week of the block' : 'No block running'],
     [ss.filter(s => s.date && s.date >= td).length, 'Planned ahead'], [S.drills().length, 'My drills']])}
     <div class="seg tabs3" role="tablist" id="trainTabs">${TTABS.map(([k, l]) => `<a role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" href="#/training/${k}">${l}</a>`).join('')}</div>
@@ -150,16 +150,19 @@ export function training(el, [tab], ctx) {
 /* ---------- Match ---------- */
 export function matches(el, params, ctx) {
   const T = S.team().id; const td = today(); ctx.setTop({ title: 'Match' });
-  const all = S.matches(T); const up = all.filter(m => !m.date || m.date >= td).reverse(); const past = all.filter(m => m.date && m.date < td);
+  const all = S.matches(T); const up = all.filter(m => !m.cancelled && (!m.date || m.date >= td)).reverse();
+  const past = all.filter(m => !m.cancelled && m.date && m.date < td);
+  const cancelled = all.filter(m=>m.cancelled);
   const wl = m => { if (!hasResult(m)) return ''; const u = +m.result.us, th = +m.result.them; const k = u > th ? 'w' : u === th ? 'd' : 'l'; return `<span class="wdl ${k}">${k.toUpperCase()}</span>`; };
   const row = m => `<a class="item" href="#/match/${m.id}"><span class="datetile">${m.date ? new Date(m.date + 'T12:00').getDate() : '?'}<span>${m.date ? new Date(m.date + 'T12:00').toLocaleDateString('en-GB', { month: 'short' }) : ''}</span></span><span class="grow"><span class="t" style="display:block">v ${esc(m.opponent || 'Opponent not set')}${m.result && m.result.us !== '' && m.result.us != null ? ` · ${esc(m.result.us)}-${esc(m.result.them)}` : ''}</span><span class="s">${fmtD(m.date)}${m.ko ? ' · ' + esc(m.ko) : ''}${m.venue ? ' · ' + esc(m.venue) : ''}</span></span>${wl(m)}${statusPill(m, td)}</a>`;
-  const res = all.filter(hasResult); const nx = up.find(m => m.date) || up[0];
+  const res = all.filter(m=>!m.cancelled && hasResult(m)); const nx = S.nextMatch(T);
   const wdl = res.reduce((a, m) => { const u = +m.result.us, th = +m.result.them; a[u > th ? 0 : u === th ? 1 : 2]++; a[3] += u; a[4] += th; return a; }, [0, 0, 0, 0, 0]);
   el.innerHTML = `<div class="stack">${band('match', 'Match', nx ? 'Next: v ' + esc(nx.opponent || 'opponent not set') + (nx.date ? ' · ' + fmtD(nx.date) : '') : 'Opposition analysis and your match day plan', [
     [nx ? dayMon(nx.date) : '–', nx ? 'Next match' : 'Nothing booked'], [res.length, 'Played'], [res.length ? wdl.slice(0, 3).join('-') : '–', 'W-D-L'], [res.length ? wdl[3] + '-' + wdl[4] : '–', 'Goals for-against']])}
-    <div class="bigpicks">${bigBtn('newM', 'plus', 'New match', 'Add the fixture, then the opposition and your plan', true, 'newMatch')}${bigBtn('tplM', 'grid', 'Pick a template', 'Match day plans, timelines and half-time from The FA and top coaches', false, 'pickMatchTpl')}</div>
+    <div class="bigpicks">${bigBtn('newM', 'plus', 'New match', 'Add the fixture, then the opposition and your plan', true, 'newMatch')}${bigBtn('tplM', 'grid', 'Pick a template', 'Choose a match plan and adapt it', false, 'pickMatchTpl')}</div>
     ${up.length ? `<div class="eyebrow">Coming up</div><div class="list" id="matchesUp">${up.map(row).join('')}</div>` : '<div class="empty">No matches in the diary.</div>'}
-    ${past.length ? `<div class="eyebrow">Played</div><div class="list">${past.map(row).join('')}</div>` : ''}</div>`;
+    ${cancelled.length ? `<details class="card"><summary>Cancelled (${cancelled.length})</summary><div class="list">${cancelled.map(row).join('')}</div></details>`:''}
+    ${past.length ? `<div class="eyebrow">Past fixtures</div><div class="list">${past.map(row).join('')}</div>` : ''}</div>`;
   actions(el, { newM: () => newMatch(), tplM: () => ctx.go('#/mtemplates') });
 }
 
@@ -167,14 +170,20 @@ export function matches(el, params, ctx) {
 export function analysis(el, params, ctx) {
   const T = S.team().id; ctx.setTop({ title: 'Analysis' });
   const due = S.reviewsDue(T); const rs = S.reviews(T);
-  const doneN = rs.filter(reviewComplete).length; const last = rs.find(r => r.change);
+  const doneN = rs.filter(reviewComplete).length; const last = rs.find(r => reviewComplete(r) && r.change);
   el.innerHTML = `<div class="stack">${band('analysis', 'Analysis', last ? 'Last change: ' + esc(last.change.slice(0, 70)) : 'What worked, what didn’t, and the one thing to change', [
     [due.length, 'To write up'], [doneN, 'Done'], [rs.filter(r => r.type === 'match').length, 'Matches'], [rs.filter(r => r.type !== 'match').length, 'Sessions']])}
+    ${rs.some(r=>reviewComplete(r) && r.change) ? `<details class="card changeLog"><summary>Changes agreed in reviews</summary>${rs.filter(r=>reviewComplete(r) && r.change).map(r=>{
+      const rec=S.get(r.refId);
+      const carried=S.sessions(T).find(s=>s.addresses && !s.cancelled && (s.addressesReview===r.id || s.fromReview===r.id));
+      return `<article><a href="#/review/${r.id}">${fmtD(r.date)} &middot; ${esc(rec?.opponent || rec?.theme || 'Review')}</a><p>${esc(r.change)}</p>
+        ${carried?`<a href="#/session/${carried.id}">Linked session &middot; ${fmtD(carried.date)}</a>`:'<span class="muted">No linked session</span>'}</article>`;
+    }).join('')}</details>`:''}
     ${due.length ? `<div class="eyebrow">To write up</div><div class="list" id="anDue">${due.map(d => `<button class="item" data-act="rev" data-arg="${d.rec.id}"><span class="badge-num">${icon(d.kind === 'match' ? 'match' : 'training', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">${d.kind === 'match' ? 'v ' + esc(d.rec.opponent) : esc(d.rec.theme || 'Session')}</span><span class="s">${d.kind === 'match' ? 'Match' : 'Session'} · ${fmtD(d.rec.date)}${d.started ? ' · started' : ''}</span></span><span class="btn sm pri">${d.started ? 'Finish' : 'Start'}</span></button>`).join('')}</div>` : ''}
-    <div class="eyebrow">Done</div>
+    <div class="eyebrow">Review history</div>
     ${rs.length ? `<div class="list" id="anList">${rs.map(r => { const ref = S.get(r.refId); const ok = reviewComplete(r);
       return `<a class="item" href="#/review/${r.id}"><span class="badge-num">${icon(r.type === 'match' ? 'match' : 'training', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">${r.type === 'match' ? 'v ' + esc(ref ? ref.opponent : '?') : esc(ref ? ref.theme || 'Session' : 'Session')}</span><span class="s">${fmtD(r.date)}${r.change ? ' · next: ' + esc(r.change.slice(0, 60)) : ''}</span></span>${ok ? '<span class="pill an">Done</span>' : '<span class="pill lamp">Unfinished</span>'}</a>`; }).join('')}</div>`
-      : '<div class="empty">Nothing yet. After every session and match the app asks for one, and the one thing you decide to change is what your next session is built from.</div>'}</div>`;
+      : '<div class="empty">Completed sessions and matches will appear above for review. Record what to change for the next session.</div>'}</div>`;
   actions(el, { rev: id => { const d = due.find(x => x.rec.id === id); startReview(d.kind, d.rec); } });
 }
 

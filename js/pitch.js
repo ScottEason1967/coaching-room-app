@@ -176,6 +176,7 @@ export class Canvas {
     (m.arrows || []).forEach(a => h += arrowSvg(a, sc, this.sel === a.id, this.pf, sp));
     // Faint rings: where players and the ball were on the frame before (drawn only on the real frame, never mid-play, never in pictures).
     if (!over && this.o.ghosts) (this.o.ghosts() || []).forEach(g => { const r = (g.ball ? .8 : 1.25) * sc; h += `<g class="ghost" pointer-events="none"><circle cx="${g.x}" cy="${g.y}" r="${r}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="${.2 * sc}"/><circle cx="${g.x}" cy="${g.y}" r="${r}" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="${.12 * sc}" stroke-dasharray="${.35 * sc} ${.25 * sc}"/></g>`; });
+    if (this.origin) h += `<circle pointer-events="none" cx="${this.origin.x}" cy="${this.origin.y}" r="${2.1*sc}" fill="none" stroke="#fff" stroke-width="${.24*sc}" stroke-dasharray="${.5*sc} ${.25*sc}"/>`;
     if (this.drawing) h += arrowSvg(this.drawing, sc, false, this.pf, sp);
     h += '</g><g>';
     (m.items || []).forEach(it => {
@@ -218,7 +219,13 @@ export class Canvas {
       if (it) { this.m.items.push(it); this.sel = it.id; this.selT = 'i'; this.o.changed(); this.render(); this.o.onSelect && this.o.onSelect(); }
       return;
     }
-    if (this.mode.startsWith('arrow:')) { this.drawing = { id: uid(), style: this.mode.slice(6), x1: +pt.x.toFixed(2), y1: +pt.y.toFixed(2), x2: pt.x, y2: pt.y }; return; }
+    if (this.mode.startsWith('arrow:')) {
+      const style = this.mode.slice(6);
+      const start = this.origin || this.o.arrowStart?.(pt, style, this.minR) || pt;
+      this.pressPoint = { x:e.clientX, y:e.clientY };
+      this.drawing = { id: uid(), style, x1: +start.x.toFixed(2), y1: +start.y.toFixed(2), x2: pt.x, y2: pt.y };
+      return;
+    }
     if (t) {
       this.sel = t.dataset.id; this.selT = t.dataset.t;
       if (this.selT === 'i') { const it = this.m.items.find(i => i.id === this.sel); if (it && !(this.o.pinned && this.o.pinned(it.id))) this.drag = { id: it.id, dx: pt.x - it.x, dy: pt.y - it.y, moved: false }; }
@@ -235,10 +242,22 @@ export class Canvas {
       const g = this.svg.querySelector(`[data-id="${it.id}"]`); if (g) g.setAttribute('transform', this.itemTransform(it));
     } else { if (!this.drawing.moved && this.o.dragging) this.o.dragging(true); this.drawing.moved = true; this.drawing.x2 = +pt.x.toFixed(2); this.drawing.y2 = +pt.y.toFixed(2); this.render(); }
   }
-  up() {
+  up(e) {
     if (this.drag) { const mv = this.drag.moved; if (mv) this.o.changed(); this.drag = null; if (mv && this.o.dragging) this.o.dragging(false); }
     if (this.drawing) {
       const a = this.drawing; this.drawing = null; delete a.moved; if (this.o.dragging) this.o.dragging(false);
+      // Only board editors opt into snapped starts and two-tap drawing.
+      if (this.o.arrowStart) {
+        if (e.type === 'pointercancel') { this.render(); return; }
+        const tap = Math.hypot(e.clientX-this.pressPoint.x, e.clientY-this.pressPoint.y) < 5;
+        if (tap && !this.origin) {
+          this.origin = {x:a.x1, y:a.y1};
+          this.sel = null; this.render(); this.o.onSelect(); return;
+        }
+        this.origin = null;
+        const end = this.pt(e);
+        a.x2 = +end.x.toFixed(2); a.y2 = +end.y.toFixed(2);
+      }
       if (Math.hypot(a.x2 - a.x1, a.y2 - a.y1) > .8) { this.m.arrows.push(a); this.sel = a.id; this.selT = 'a'; this.o.changed(); }
       this.render(); this.o.onSelect && this.o.onSelect();
     }

@@ -15,11 +15,11 @@ import { MATCH_FIELDS as MF } from '../matchTemplates.js';
 import { sportId } from '../sports/index.js';
 import { tagsFor } from '../store.js';
 
-export const createMatch = T => S.create('match', T, { opponent: '', date: '', ko: '', venue: '', comp: '', src: '', tags: {}, opp: {}, plan: { keys: '', threat: '', first: '', planB: '', subs: '', ip: '', op: '', sp: '', spAgainst: '', selection: '', talk: '', whatIf: '', units: '', targets: '', timeline: '', staffRoles: '', halftime: '', focusIds: [], principleNotes: {} }, instructions: {}, boardIds: [], squadIds: [], result: { us: '', them: '' } });
-export function newMatch() {
+export const createMatch = (T, date = '') => S.create('match', T, { opponent: '', date, ko: '', venue: '', comp: '', src: '', tags: {}, opp: {}, plan: { keys: '', threat: '', first: '', planB: '', subs: '', ip: '', op: '', sp: '', spAgainst: '', selection: '', talk: '', whatIf: '', units: '', targets: '', timeline: '', staffRoles: '', halftime: '', focusIds: [], principleNotes: {} }, instructions: {}, boardIds: [], squadIds: [], result: { us: '', them: '' } });
+export function newMatch(date) {
   const T = S.team().id;
   reviewGate(T, () => {
-    const m = createMatch(T);
+    const m = createMatch(T, date);
     S.setMeta('matchTab', 'them');
     location.hash = '#/match/' + m.id;
   }, 'plan the next match');
@@ -41,7 +41,7 @@ export default function matchView(el, [id], ctx) {
   const us = (S.team().name || 'Us').split(' ')[0];
   const summary = () => m.date || m.ko || m.venue ? [m.date ? fmtD(m.date) : 'No date', m.ko ? 'KO ' + m.ko : '', m.venue, m.comp].filter(Boolean).join(' · ') : 'Set the date, kick-off and venue';
   const top = () => ctx.setTop({ back: '#/matches', title: m.opponent ? 'v ' + m.opponent : 'New match plan', sub: summary(),
-    bug: `<h1 class="sr" id="bandTitle">${esc(m.opponent ? 'v ' + m.opponent : 'New match plan')}</h1><div class="scorebug" aria-hidden="true"><span class="us">${badgeSrc(S.team()) ? `<img class="sbb" src="${esc(badgeSrc(S.team()))}" alt="">` : ''}<span class="ell">${esc(us)}</span></span><span class="vs">V</span><span class="them ${m.opponent ? '' : 'unset'}" id="bugThem">${esc(m.opponent || 'Opponent?')}</span></div>`,
+    bug: `<h1 class="sr">${esc(m.opponent ? 'v ' + m.opponent : 'New match plan')}</h1><div class="scorebug" aria-hidden="true"><span class="us">${badgeSrc(S.team()) ? `<img class="sbb" src="${esc(badgeSrc(S.team()))}" alt="">` : ''}<span class="ell">${esc(us)}</span></span><span class="vs">V</span><span class="them ${m.opponent ? '' : 'unset'}" id="bugThem">${esc(m.opponent || 'Opponent?')}</span></div>`,
     onSub: () => { const d = el.querySelector('#matchDetails'); d.open = true; OPEN.add(m.id); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
   top();
   const save = debounce(() => S.put(m), 400);
@@ -101,6 +101,7 @@ export default function matchView(el, [id], ctx) {
     <div class="gl"><a class="gr add" href="#/mtemplates/${m.id}" id="matchTpl">${icon('grid', 'style="width:18px;height:18px"')}Pick a template<span class="grow"></span><span class="tiny muted">from The FA and top coaches</span></a></div>`;
 
   el.innerHTML = `<div class="split wide-right"><div class="stack">${chalJump()}
+    <button type="button" class="btn" id="briefing">${icon('book')} Matchday briefing</button>
     ${m.example ? `<div class="row nowrap small" style="gap:10px;color:var(--lamp-text);background:var(--lamp-soft);border:1px solid var(--lamp-line);border-radius:14px;padding:10px 12px"><span class="grow">Example plan, to show how the challenge works. Set a date to make it real, or delete it.</span><button class="btn sm" data-act="unexample">Make it real</button></div>` : ''}
     ${played && !m.cancelled ? (() => { const rv = S.reviewOf(m), done = S.reviewDone(rv); return `<div class="challenge row between" id="reviewBar" style="flex-direction:row;align-items:center"><span class="small" style="color:var(--lamp-text)">${done ? 'Reviewed.' : rv ? 'Review started but not finished.' : m.date < today() ? 'This match has been played. Review it.' : 'Match day. Review it after the game.'}</span><button class="btn sm lamp" data-act="review">${done ? 'Open review' : rv ? 'Finish review' : 'Review'}</button></div>`; })() : ''}
     ${m.cancelled ? `<div class="card row between"><span class="small">Marked as didn’t happen.</span><button class="btn sm" data-act="uncancel">Undo</button></div>` : ''}
@@ -121,6 +122,18 @@ export default function matchView(el, [id], ctx) {
 
   const chal = () => { const list = matchChallenges(m, T); paintChal(el, list, 'What wins this game?', 'Tested against your game model', { rec: m, save: () => S.put(m), repaint: () => chal(), goTab: (k, f) => { save.flush(); S.setMeta('matchTab', k); ctx.refresh(); setTimeout(() => focusField(f), 60); } }); };
   chal();
+  el.querySelector('#briefing').onclick=()=>{
+    const notes=[['Timeline','timeline'],['Team talk','talk'],['Keys to winning','keys'],['First ten minutes','first'],['Main threat','threat'],['In possession','ip'],['Out of possession','op'],['Set pieces','sp'],['Defending set pieces','spAgainst'],['Plan B','planB'],['Substitutions','subs'],['Half time','halftime'],['Staff roles','staffRoles']];
+    const sections=notes.filter(([,k])=>String(m.plan[k]||'').trim()).map(([title,k])=>`<section><h3>${title}</h3><div>${esc(m.plan[k])}</div></section>`);
+    const selected=players.filter(p=>m.squadIds.includes(p.id));
+    const box=sheet(`<div class="brief"><header><div class="grow"><div class="h2">${esc(m.opponent?'v '+m.opponent:'Matchday briefing')}</div><div class="small muted">${esc(summary())}</div></div><button class="btn sm">Close</button></header>
+      ${m.cancelled?'<p>Fixture cancelled</p>':''}
+      ${sections.join('') || '<p>Add your key messages in the match plan to see them here.</p>'}
+      ${selected.length?`<section><h3>Squad</h3>${selected.map(p=>`<p>${esc(p.num)} &nbsp; ${esc(p.name)}</p>`).join('')}</section>`:''}
+      ${boards.map(b=>`<a class="jump" href="#/board/${encodeURIComponent(b.id)}">${icon('board')}${esc(b.name)}</a>`).join('')}
+    </div>`);
+    box.querySelector('header button').onclick=closeSheet;
+  };
   bindFields(el, m, p => {
     save(); chal();
     if (p === 'ko' || p === 'venue' || p === 'comp') top();

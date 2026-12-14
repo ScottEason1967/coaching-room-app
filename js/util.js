@@ -106,22 +106,36 @@ export function sheet(html, { onClose, wide } = {}) {
   s.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" ${wide ? 'style="max-width:900px"' : ''}>${html}</div>`;
   s.addEventListener('click', e => { if (e.target === s) closeSheet(); });
   s._onClose = onClose;
+  s._returnFocus=document.activeElement;
   document.body.appendChild(s);
-  const f = s.querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 50);
+  const dialog=s.firstElementChild;
+  dialog.tabIndex=-1;
+  dialog.setAttribute('aria-label',dialog.querySelector('h1,h2,.h2,.h3')?.textContent.trim() || 'Coaching Room');
+  dialog.focus({preventScroll:true});
+  const f=s.querySelector('[autofocus]'); if(f) setTimeout(()=>{if(f.isConnected && document.activeElement===dialog) f.focus();},50);
+  s.addEventListener('keydown',e=>{
+    if(e.key!=='Tab') return;
+    const nodes=[...dialog.querySelectorAll('a[href],button,input,textarea,select,summary,[tabindex]')]
+      .filter(n=>n.tabIndex>=0 && !n.disabled && n.getClientRects().length);
+    const i=nodes.indexOf(document.activeElement);
+    if(i<0 || (e.shiftKey ? i===0 : i===nodes.length-1)){
+      e.preventDefault(); (e.shiftKey ? nodes.at(-1) : nodes[0])?.focus();
+    }
+  });
   return s.firstElementChild;
 }
 export function closeSheet() {
   const s = $('#scrim'); if (!s) return;
-  const cb = s._onClose; s.remove(); cb && cb();
+  const cb = s._onClose; s.remove(); if(s._returnFocus?.isConnected) s._returnFocus.focus({preventScroll:true}); cb && cb();
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#scrim')) { e.stopImmediatePropagation(); closeSheet(); } });
 
 export function confirmSheet(title, body, okLabel = 'Delete', danger = true) {
   return new Promise(res => {
     const el = sheet(`<div class="stack"><div class="h2">${esc(title)}</div>${body ? `<p class="muted" style="margin:0">${esc(body)}</p>` : ''}
       <div class="row" style="justify-content:flex-end"><button class="btn" data-x="0">Cancel</button><button class="btn ${danger ? 'danger' : 'pri'}" data-x="1">${esc(okLabel)}</button></div></div>`,
       { onClose: () => res(false) });
-    el.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const v = b.dataset.x === '1'; const s = $('#scrim'); s._onClose = null; s.remove(); res(v); });
+    el.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const v = b.dataset.x === '1'; const s = $('#scrim'); s._onClose = null; closeSheet(); res(v); });
   });
 }
 

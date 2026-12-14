@@ -45,17 +45,17 @@ const oppOptions = (sel, sport) => Object.keys(pack(sport).oppShapes).map(f => `
 // and nothing moves twice. Returns a short description of what moved, or '' if nothing did.
 export function followArrows(f, sc, out) {
   const PEOPLE = ['us', 'opp', 'att', 'def', 'gk', 'neu', 'coach'];
-  const reach = 1.8 * (sc || 1), done = new Set(); let players = 0, ball = false;
+  const reach = 1.8 * (sc || 1), done = new Set(); let players = 0, ball = false, linked = 0;
   const near = (x, y, ok) => { let best = null; (f.items || []).forEach(it => { if (done.has(it.id) || !ok(it)) return; const d = Math.hypot(it.x - x, it.y - y); if (d <= reach && (!best || d < best.d)) best = { it, d }; }); return best && best.it; };
   (f.arrows || []).filter(a => !a.keep).forEach(a => {
     const dx = a.x2 - a.x1, dy = a.y2 - a.y1;
     const go = it => { it.x = +(it.x + dx).toFixed(2); it.y = +(it.y + dy).toFixed(2); done.add(it.id); };
-    if (a.style === 'pass' || a.style === 'shot') { const bl = near(a.x1, a.y1, it => it.kind === 'ball'); if (bl) { bl.x = a.x2; bl.y = a.y2; done.add(bl.id); ball = true; } return; }
+    if (a.style === 'pass' || a.style === 'shot') { const bl = near(a.x1, a.y1, it => it.kind === 'ball'); if (bl) { bl.x = a.x2; bl.y = a.y2; done.add(bl.id); ball = true; linked++; } return; }
     const p = near(a.x1, a.y1, it => PEOPLE.includes(it.kind)); if (!p) return;
     if (a.style === 'dribble') { const bl = near(p.x, p.y, it => it.kind === 'ball'); if (bl) { go(bl); ball = true; } }
-    go(p); players++;
+    go(p); players++; linked++;
   });
-  if (out) out.moved = done;
+  if (out) { out.moved = done; out.linked = linked; }
   const parts = []; if (players) parts.push(players === 1 ? '1 player' : players + ' players'); if (ball) parts.push('the ball');
   return parts.join(' and ');
 }
@@ -159,18 +159,23 @@ export default function boardView(el, [id], ctx) {
       ${src ? `<div class="tiny muted" id="rSrc">Source: ${esc(src.who || '')}${src.role ? ', ' + esc(src.role) : ''}${src.url ? ` · <a href="${esc(src.url)}" target="_blank" rel="noopener">original</a>` : ''}. Our own write-up; the library version never changes.</div>` : ''}</div>`;
   }
   const sketchBar = b.type === 'sketch' ? `<div class="card row nowrap" id="sketchBar" style="gap:10px;flex-wrap:wrap;border-color:var(--accent-line)"><span class="grow small" style="min-width:200px">A sketch: play about freely. When it’s worth keeping, <b>Save to</b> a set piece, a principle, a match plan or a drill.</span><button class="btn sm" data-act="delSketch">Delete</button><button class="btn sm pri" data-act="saveTo" id="saveToBtn">Save to…</button></div>` : '';
-  el.innerHTML = `<div class="stack">${sketchBar}
+  el.innerHTML = `<div class="stack">
     <div class="split wide-right" style="align-items:start">
       <div class="stack tight">
-        <div class="edtop" id="edtop"><button class="edb" data-act="undo" id="undoB" disabled aria-label="Undo">${I_UNDO}<span>Undo</span></button><button class="edb" data-act="redo" id="redoB" disabled aria-label="Redo">${I_REDO}<span>Redo</span></button><button class="edb pri" data-act="play" id="playB" aria-label="Play">${I_PLAY}<span>Play</span></button><span class="grow"></span>
+        <div class="edtop" id="edtop"><button class="edb" data-act="undo" id="undoB" disabled aria-label="Undo">${I_UNDO}<span>Undo</span></button><button class="edb" data-act="redo" id="redoB" disabled aria-label="Redo">${I_REDO}<span>Redo</span></button><button class="edb pri" data-act="play" id="playB" aria-label="Play">${I_PLAY}<span>Play</span></button><select id="pace" aria-label="Playback speed"><option value=".5">0.5&times;</option><option value="1" selected>1&times;</option><option value="1.5">1.5&times;</option><option value="2">2&times;</option></select><span class="grow"></span>
           ${PK.testIt ? `<button class="edb" data-act="test" id="testB">${icon('analysis')}<span>Test it</span></button>` : ''}</div>
-        <div class="fchips" id="fchips"></div>
+        <div class="sequence"><div class="fchips" id="fchips"></div>
+          <div class="advance"><button id="advance" data-act="advance" title="Build the next frame (N)">+ Next frame</button><button id="nextB" data-act="nextFrame" aria-label="Next frame options" title="Opposition reactions and blank copy">${SVGI('<path d="m6 9 6 6 6-6"/>',18)}</button></div>
+        </div>
+        <div id="moveHint" role="status"></div>
         ${LONG ? `<div class="pitchrow" id="pitchrow"><div class="fsbar"><button class="btn sm" data-act="fsOff">Done</button><span class="fsttl">${esc(b.name)}</span><button class="btn icon sm" data-act="fsPrev" aria-label="Previous frame">‹</button><span id="fsCount" class="fscount"></span><button class="btn icon sm" data-act="fsNext" aria-label="Next frame">›</button></div>${PITCHHOST}${TOOLBAR()}</div>` : PITCHHOST + TOOLBAR()}
+        ${sketchBar}
         <label class="row nowrap" style="gap:10px;align-items:center" id="oppRow"><span class="small" style="white-space:nowrap;font-weight:600">Opposition</span>
           <select id="oppSel" style="flex:1;min-width:0"></select></label>
         <div class="row" style="gap:8px">
           <button class="btn sm" data-act="orient">${icon('rotate')}<span id="oLab"></span></button>
           ${LONG ? '<button class="btn sm pri fsbtn" data-act="fsOn">Full screen</button>' : ''}
+          <button class="btn sm" data-act="present" id="present">${icon('play')}Present</button>
           <button class="btn sm" data-act="shape">${icon('squad')}Shapes</button>
           <button class="btn sm" data-act="frameMenu">${icon('dup')}Frame</button>
           <button class="btn sm" data-act="zoom" id="zoomB">Zoom</button><span id="panB" class="row" style="gap:4px;display:none"><button class="btn icon sm" data-act="pan" data-arg="-1,0" aria-label="Left">◀</button><button class="btn icon sm" data-act="pan" data-arg="0,-1" aria-label="Up">▲</button><button class="btn icon sm" data-act="pan" data-arg="0,1" aria-label="Down">▼</button><button class="btn icon sm" data-act="pan" data-arg="1,0" aria-label="Right">▶</button></span>
@@ -209,7 +214,7 @@ export default function boardView(el, [id], ctx) {
     const ar = aspect(team, h ? 'h' : 'v');
     svg.style.aspectRatio = String(ar);
     const pr = el.querySelector('#pitchrow'); if (pr) pr.classList.toggle('fs', fsOn);
-    svg.style.width = fsOn ? `min(100%, calc((100dvh - 128px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * ${ar}))` : `min(100%, calc((100dvh - ${PHONE() ? (LONG ? 310 : 350) : 260}px) * ${ar}))`;
+    svg.style.width = fsOn ? `min(100%, calc((100dvh - 128px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * ${ar}))` : `min(100%, calc(max(220px, 100dvh - 342px - var(--safe-b) - var(--safe-t)) * ${ar}))`;
     el.querySelector('#oLab').textContent = h ? 'Upright' : 'Sideways';
     const fc = el.querySelector('#fsCount'); if (fc) fc.textContent = (fi + 1) + '/' + b.frames.length;
   };
@@ -229,8 +234,18 @@ export default function boardView(el, [id], ctx) {
       if (kind === 'opp' || kind === 'text' || kind === 'ball' || kind === 'gk') setTimeout(() => setTool('select'), 0);
       return it;
     },
+    arrowStart(pt, style, radius) {
+      const ball = style === 'pass' || style === 'shot';
+      let best = pt, reach = Math.max(1.8 * SURF.sc, radius || 0);
+      for (const it of fr().items) {
+        if (ball ? it.kind !== 'ball' : !isPerson(it)) continue;
+        const d = Math.hypot(pt.x-it.x, pt.y-it.y);
+        if (d <= reach) { best = it; reach = d; }
+      }
+      return best;
+    },
     changed: () => commit(),
-    onSelect: () => { renderInsp(); placeBar(); },
+    onSelect: () => { updateHint(); renderInsp(); placeBar(); },
     dragging: on => { dragOn = on; if (on) hideBar(); else placeBar(); },
     pinned: id => pinned.has(id),
     ghosts: () => ghosts(),
@@ -254,16 +269,40 @@ export default function boardView(el, [id], ctx) {
     return out;
   }
   const isPerson = it => ['us', 'opp', 'att', 'def', 'gk', 'neu', 'coach'].includes(it.kind);
-  const setTool = k => { cv.mode = k; el.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('on', x.dataset.tool === k)); const ab = el.querySelector('#addB'); if (ab) ab.classList.toggle('on', k.startsWith('add:')); if (cv.sel && k !== 'select') { cv.sel = null; cv.render(); renderInsp(); } placeBar(); };
+  const setTool = k => { if (cv.origin) { cv.origin = null; cv.render(); } cv.mode = k; updateHint(); el.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('on', x.dataset.tool === k)); const ab = el.querySelector('#addB'); if (ab) ab.classList.toggle('on', k.startsWith('add:')); if (cv.sel && k !== 'select') { cv.sel = null; cv.render(); renderInsp(); } placeBar(); };
   el.querySelectorAll('[data-tool]').forEach(x => x.onclick = () => setTool(x.dataset.tool));
   setTool('select');
 
+  function updateHint() {
+    const hint = el.querySelector('#moveHint');
+    const f = fr();
+    const count = f.arrows.filter(a => !a.keep).length;
+    const forecast = {};
+    const moves = count && followArrows(clone(f), SURF.sc, forecast);
+    const prefix = 'Frame ' + (fi + 1) + ' of ' + b.frames.length + '  /  ';
+    let msg = 'Drag players or choose a move below.';
+    if (count) msg = moves ? 'Next frame moves ' + moves + '.' : 'No moves linked. Start on a player or the ball.';
+    else if (cv.mode.startsWith('arrow:')) msg = ['arrow:shot','arrow:pass'].includes(cv.mode) ? 'Tap the ball, then the target. Or drag.' : 'Tap a player, then the target. Or drag.';
+    if (moves && forecast.linked < count) msg += ' ' + (count - forecast.linked) + ' unlinked.';
+    if (cv.origin) msg = 'Tap the target. Choose Move to cancel.';
+    if (playing) msg = 'Playing';
+    hint.textContent = prefix + msg;
+    hint.classList.toggle('linked', !!moves && !playing);
+  }
   function renderFrames() {
+    updateHint();
     el.querySelector('#frames').innerHTML = b.frames.map((f, i) => `<button class="frame ${i === fi ? 'on' : ''}" data-f="${i}">${frameSvg(f, pm, { orient: 'h', sport: team })}<span>${i + 1}. ${esc(f.name || 'Frame')}</span></button>`).join('')
       + `<button class="frame" data-act="addFrame" style="align-items:center;justify-content:center;min-height:120px">${icon('plus', 'style="width:22px;height:22px"')}<span>Next frame</span></button>`;
     el.querySelectorAll('[data-f]').forEach(x => x.onclick = () => selectFrame(+x.dataset.f));
-    el.querySelector('#fchips').innerHTML = b.frames.map((f, i) => `<button class="fchip ${i === fi ? 'on' : ''}" data-fc="${i}" aria-label="Frame ${i + 1}${f.name ? ': ' + esc(f.name) : ''}">${i + 1}</button>`).join('') + `<button class="fchip nxt" data-act="nextFrame" id="nextB">+ Next frame</button>`;
+    el.querySelector('#fchips').innerHTML = b.frames.map((f, i) => `<button class="fchip ${i === fi ? 'on' : ''}" data-fc="${i}" aria-label="Frame ${i + 1}${f.name ? ': ' + esc(f.name) : ''}">${i + 1}</button>`).join('');
     el.querySelectorAll('[data-fc]').forEach(x => x.onclick = () => selectFrame(+x.dataset.fc));
+    for (const active of el.querySelectorAll('.frame.on,.fchip.on')) {
+      active.setAttribute('aria-current','step');
+      const strip = active.parentElement;
+      const left = active.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+      if (left < 0 || left + active.offsetWidth > strip.clientWidth)
+        strip.scrollLeft += left - (strip.clientWidth - active.offsetWidth) / 2;
+    }
     oppDropdown(); renderJobs();
   }
   // Opponents belong to the whole board: putting a shape on, changing it or taking them off applies to every
@@ -331,9 +370,11 @@ export default function boardView(el, [id], ctx) {
     box.querySelectorAll('[data-jk]').forEach(inp => inp.oninput = () => { b.spJobs ||= {}; b.spJobs[rows[+inp.dataset.jk].key] = inp.value; save(); });
   }
 
-  function selectFrame(i, keepUndo) {
+  function selectFrame(i) {
+    if (playing) stopPlayback();
+    cv.origin = null;
     fi = i; S.setMeta('frame:' + id, i); cv.sel = null;
-    if (!keepUndo) { undo.length = 0; redo.length = 0; }
+    // Navigation is view state. Only an edit invalidates redo.
     snap = boardSnap(); syncUR(); cv.render(); renderFrames(); frameFields(); renderInsp();
     const fc = el.querySelector('#fsCount'); if (fc) fc.textContent = (fi + 1) + '/' + b.frames.length;
   }
@@ -364,7 +405,7 @@ export default function boardView(el, [id], ctx) {
     const onPitch = new Set(f.items.filter(i => i.kind === 'us').map(i => i.pid));
     const bench = S.players(T).filter(p => !onPitch.has(p.id));
     const benchHtml = `<div class="eyebrow" style="margin-top:4px">Not on the pitch · tap to bring on</div>${bench.length ? `<div class="chips">${bench.map(p => `<button class="chip" data-bench="${p.id}"><b>${esc(p.num)}</b> ${esc(p.short || p.name)}</button>`).join('')}</div>` : '<div class="small muted">Everyone is on.</div>'}`;
-    if (!it) { box.innerHTML = `<div class="small muted">Tap a player, arrow or label to change it. Drag to move. Pick an arrow tool and drag on the pitch to draw. <b>Add</b> puts an opponent, the ball or kit on.</div>${benchHtml}`; }
+    if (!it) { box.innerHTML = `<div class="small muted">Tap a player, arrow or label to change it. Drag to move. Choose a move and tap its start and end, or drag. Tap a player and choose <b>Give ball</b> to set up a pass. <b>Next frame</b> applies the moves. Use the chevron for opposition reactions. <b>Add</b> puts an opponent, the ball or kit on.</div>${benchHtml}`; }
     else if (cv.selT === 'a') {
       const later = b.frames.length - 1 - fi;
       box.innerHTML = `<div class="h3">Arrow</div><div class="seg">${Object.entries(ARROWS).map(([k, a]) => `<button data-st="${k}" class="${it.style === k ? 'on' : ''}">${a.lab}</button>`).join('')}</div>
@@ -404,7 +445,7 @@ export default function boardView(el, [id], ctx) {
     const del = b1('del', `${I_BIN}<span>Delete</span>`, 'Delete', 'class="del"') + b1('close', '<span aria-hidden="true" style="font-size:20px;line-height:1">×</span>', 'Close', 'class="close"');
     if (cv.selT === 'a') return Object.entries(ARROWS).map(([k, a]) => b1('st', `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><line x1="4" y1="18" x2="16" y2="8" stroke="${arrowColour(k, team)}" stroke-width="${a.w > .6 ? 3.6 : 2.6}" stroke-dasharray="${a.d ? a.d.split(' ').map(n => n * 3).join(' ') : ''}" stroke-linecap="round"/><path d="M19 5l-7 1.5 5.5 5.5z" fill="${arrowColour(k, team)}"/></svg>`, a.lab, `data-st="${k}" aria-pressed="${it.style === k}" class="${it.style === k ? 'on' : ''}" title="${a.lab}"`)).join('')
       + b1('keep', I_LOCK, it.keep ? 'Unlock: stop keeping this arrow on the next frames' : 'Lock: keep this arrow on the next frames', `aria-pressed="${!!it.keep}" class="${it.keep ? 'on' : ''}"`) + del;
-    if (it.kind === 'us') { const p = S.get(it.pid); return b1('swap', p ? `${esc(p.num)} · ${esc((p.short || p.name || '').slice(0, 12))} ▾` : `${esc((it.role || 'Player').slice(0, 12))} · who? ▾`, 'Swap who this is', 'class="who"') + b1('details', 'Details', 'Details') + b1('lock', I_LOCK, pinned.has(it.id) ? 'Unlock this player so they can be dragged' : 'Lock this player in place', `aria-pressed="${pinned.has(it.id)}" class="${pinned.has(it.id) ? 'on' : ''}"`) + del; }
+    if (it.kind === 'us') { const p = S.get(it.pid); return b1('ball', 'Give ball', 'Give ball to this player') + b1('swap', p ? `${esc(p.num)} · ${esc((p.short || p.name || '').slice(0, 12))} ▾` : `${esc((it.role || 'Player').slice(0, 12))} · who? ▾`, 'Swap who this is', 'class="who"') + b1('details', 'Details', 'Details') + b1('lock', I_LOCK, pinned.has(it.id) ? 'Unlock this player so they can be dragged' : 'Lock this player in place', `aria-pressed="${pinned.has(it.id)}" class="${pinned.has(it.id) ? 'on' : ''}"`) + del; }
     if (it.kind === 'opp') return b1('details', 'Details', 'Details') + b1('lock', I_LOCK, pinned.has(it.id) ? 'Unlock' : 'Lock in place', `aria-pressed="${pinned.has(it.id)}" class="${pinned.has(it.id) ? 'on' : ''}"`) + del;
     if (it.kind === 'text') return b1('details', 'Details', 'Details') + del;
     return del;
@@ -415,7 +456,10 @@ export default function boardView(el, [id], ctx) {
     // Scott, 27 Nov: a bar floating on the pitch got in the way (over players, over Next frame) and was
     // hard to get rid of. It now takes the toolbar's place at the bottom while something is selected:
     // nothing on the pitch or around it is covered, and Close (or a tap anywhere else) brings the tools back.
-    bar.innerHTML = barHtml(it); const tb = el.querySelector('#toolbar');
+    const html = barHtml(it);
+    if (!bar.hidden && bar.dataset.layout === html) return;
+    bar.dataset.layout = html;
+    bar.innerHTML = html; const tb = el.querySelector('#toolbar');
     if (tb && bar.previousElementSibling !== tb) tb.after(bar);
     bar.classList.add('docked'); bar.style.left = ''; bar.style.top = ''; bar.style.maxWidth = ''; bar.style.visibility = '';
     bar.hidden = false; if (tb) tb.hidden = true;
@@ -423,6 +467,14 @@ export default function boardView(el, [id], ctx) {
   }
   function barAct(a, x) {
     const it = cv.selected(); if (!it) return;
+    if (a === 'ball') {
+      let ball = fr().items.find(i => i.kind === 'ball');
+      if (!ball) { ball = { id:'b', kind:'ball' }; fr().items.push(ball); }
+      ball.x = it.x + (it.x < SURF.W/2 ? 1 : -1)*1.6*SURF.sc;
+      ball.y = it.y;
+      commit(); clearSel(); setTool('arrow:pass');
+      cv.origin = {x:ball.x, y:ball.y}; cv.render(); updateHint(); return;
+    }
     if (a === 'del') { cv.remove(); return; }
     if (a === 'close') { clearSel(); return; }
     if (a === 'st') return setArrowStyle(it, x.dataset.st);
@@ -462,29 +514,138 @@ export default function boardView(el, [id], ctx) {
     const off = r.height < room ? (room - r.height) / 2 : 0;
     window.scrollTo(0, Math.max(0, scrollY + r.top - top - off));
   }
-  function play() {
-    if (playing || b.frames.length < 2) { if (b.frames.length < 2) toast('Add a second frame to play it through'); return; }
-    playing = true; let i = 0; const dur = 1100;
-    // On a phone, bring the whole pitch into the middle of the screen before it plays.
-    if (PHONE() && !fsOn) showWholePitch();
-    const step = () => {
-      if (i >= b.frames.length - 1) { playing = false; selectFrame(b.frames.length - 1); return; }
-      const A = b.frames[i], B = b.frames[i + 1]; const t0 = performance.now();
-      const tick = now => {
-        const t = Math.min(1, (now - t0) / dur), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-        const items = B.items.map(bi => { const ai = A.items.find(x => x.id === bi.id); return ai ? { ...bi, x: ai.x + (bi.x - ai.x) * e, y: ai.y + (bi.y - ai.y) * e } : bi; });
-        // Arrows on both frames (locked ones) stay on screen; the rest swap over near the end.
-        const both = new Set(A.arrows.filter(a => B.arrows.some(x => x.id === a.id)).map(a => a.id));
-        cv.render({ items, arrows: t > .85 ? B.arrows : A.arrows.filter(a => both.has(a.id)) });
-        if (t < 1) requestAnimationFrame(tick); else { i++; fi = i; renderFrames(); setTimeout(step, 600); }
-      };
-      requestAnimationFrame(tick);
+  const playButton = el.querySelector('#playB');
+  const playLabel = playButton.innerHTML;
+  const pace = el.querySelector('#pace');
+  let timer, animation;
+  function playbackMode(on) {
+    playing = on;
+    playButton.innerHTML = on ? SVGI('<rect x="6" y="6" width="12" height="12" fill="currentColor"/>',18) + '<span>Stop</span>' : playLabel;
+    playButton.setAttribute('aria-label', on ? 'Stop' : 'Play');
+    // Prevent edits to an interpolated picture. The timeline still lets you jump out.
+    el.querySelectorAll('#edtop > button:not(#playB), .advance, .split > .stack + .stack, #oppRow, #oppRow + .row, #toolbar, #sketchBar, #frames [data-act]').forEach(x => x.inert = on);
+    pace.disabled = on;
+  }
+  function stopPlayback() {
+    clearTimeout(timer); cancelAnimationFrame(animation);
+    playbackMode(false);
+  }
+  function playbackFrames() {
+    const frames=b.frames.slice();
+    if(frames.length===1){
+      const next=clone(frames[0]);
+      if(followArrows(next,SURF.sc)){
+        next.arrows=next.arrows.filter(a=>a.keep);
+        next.name='Preview'; next.notes='';
+        frames.push(next);
+      }
+    }
+    return frames;
+  }
+  function transition(A,B) {
+    const start=new Map(A.items.map(it=>[it.id,it]));
+    const held=A.arrows.filter(a=>B.arrows.some(x=>x.id===a.id));
+    return progress=>({
+      items:B.items.map(bi=>{
+        const ai=start.get(bi.id);
+        return ai?{...bi,x:ai.x+(bi.x-ai.x)*progress,y:ai.y+(bi.y-ai.y)*progress}:bi;
+      }),
+      arrows:progress>.95?B.arrows:held
+    });
+  }
+
+  // The presentation has its own cursor. Stepping through it never edits the board.
+  function present(){
+    if (playing) selectFrame(fi);
+    const frames=playbackFrames();
+    let index=fi, showNotes=false, running=false, raf, wait;
+    const stop=()=>{ running=false; clearTimeout(wait); cancelAnimationFrame(raf); };
+    const box=sheet(`<div class="showBoard">
+      <header><strong>${esc(b.name)}</strong><button id="toggleNotes" aria-pressed="false">Notes</button><button id="finishShow">Done</button></header>
+      <div class="stage"></div><div class="showCaption"></div>
+      <footer><button id="backStep" aria-label="Previous frame">${icon('back')}</button>
+      <button id="showPlay">Play</button><span id="progress"></span>
+      <button id="nextStep" aria-label="Next frame">${icon('chev')}</button>
+      <button id="repeatShow" aria-pressed="false">Loop</button></footer></div>`,{onClose:()=>{stop();rotation.disconnect();}});
+    box.classList.add('presentation');
+    const rotation=new ResizeObserver(()=>{ if(!running) paint(frames[index]); });
+    rotation.observe(box);
+    const $=q=>box.querySelector(q);
+    const paint=f=>{ $('.stage').innerHTML=frameSvg(f,pm,{sport:team,orient:innerWidth>innerHeight?'h':'v'}); };
+    function render(){
+      const f=frames[index];
+      paint(f);
+      $('.showCaption').textContent=showNotes?[f.name,f.notes].filter(Boolean).join('  /  '):'';
+      $('#showPlay').textContent=running?'Stop':'Play';
+      $('#progress').textContent=(index+1)+' / '+frames.length;
+      $('#backStep').disabled=index===0;
+      $('#nextStep').disabled=index===frames.length-1;
+      $('#showPlay').disabled=$('#repeatShow').disabled=frames.length===1;
+    }
+    function step(n){stop();index=Math.max(0,Math.min(frames.length-1,index+n));render();}
+    function run(){
+      if(index===frames.length-1){
+        if($('#repeatShow').getAttribute('aria-pressed')!=='true') return step(0);
+        index=0;render();wait=setTimeout(run,900);return;
+      }
+      const image=transition(frames[index],frames[index+1]), start=performance.now();
+      function tick(now){
+        const t=Math.min(1,Math.max(0,(now-start)*+pace.value/1100));
+        if(t<1){ paint(image(t*t*(3-2*t)));raf=requestAnimationFrame(tick); }
+        else {index++;render();wait=setTimeout(run,1000/+pace.value);}
+      }
+      raf=requestAnimationFrame(tick);
+    }
+    $('#showPlay').onclick=()=>{
+      if(running) return step(0);
+      if(index===frames.length-1) index=0;
+      running=true;render();wait=setTimeout(run,600);
     };
-    fi = 0; cv.sel = null; cv.render(b.frames[0]); renderFrames(); setTimeout(step, 500);
+    $('#backStep').onclick=()=>step(-1);
+    $('#nextStep').onclick=()=>step(1);
+    $('#toggleNotes').onclick=e=>{ showNotes=!showNotes; e.currentTarget.setAttribute('aria-pressed',String(showNotes)); render(); };
+    $('#repeatShow').onclick=e=>{ const btn=e.currentTarget;btn.setAttribute('aria-pressed',String(btn.getAttribute('aria-pressed')!=='true')); };
+    $('#finishShow').onclick=closeSheet;
+    box.onkeydown=e=>{
+      if(e.key==='ArrowLeft') step(-1);
+      if(e.key==='ArrowRight') step(1);
+      if(e.key===' ' && e.target===box){e.preventDefault();$('#showPlay').click();}
+    };
+    render();
+  }
+  function play() {
+    if (playing) return selectFrame(fi);
+    const frames = playbackFrames();
+    if (frames.length===1) return toast('Draw a move or add a second frame to play it through');
+    cv.origin = null; cv.sel = null; hideBar();
+    const speed = +pace.value;
+    let i = 0;
+    function showFrame() {
+      fi = Math.min(i, b.frames.length - 1);
+      cv.render(frames[i]); renderFrames(); frameFields(); renderInsp();
+      playbackMode(true);
+    }
+    function step() {
+      if (i >= frames.length - 1) return selectFrame(fi);
+      const A = frames[i], B = frames[i + 1], t0 = performance.now();
+      const picture = transition(A,B);
+      function tick(now) {
+        const t = Math.max(0, Math.min(1, (now - t0) * speed / 1100));
+        const e = t < .5 ? 2*t*t : 1 - 2*(1-t)*(1-t);
+        cv.render(picture(e));
+        if (t < 1) animation = requestAnimationFrame(tick);
+        else { i++; showFrame(); timer = setTimeout(step, 600 / speed); }
+      }
+      animation = requestAnimationFrame(tick);
+    }
+    showFrame();
+    if (PHONE() && !fsOn) showWholePitch();
+    timer = setTimeout(step, 500 / speed);
   }
 
   // Back to a saved copy of the whole board. Names, phases and notes typed since stay as they are.
   function restore(str) {
+    cv.origin = null;
     const o = JSON.parse(str); const now = new Map(b.frames.map(f => [f.id, f]));
     o.frames.forEach(f => { const c = now.get(f.id); if (c) { f.name = c.name; f.notes = c.notes; f.phase = c.phase; } });
     b.frames = o.frames; if (o.jobs) b.spJobs = o.jobs; fi = Math.max(0, Math.min(o.fi, b.frames.length - 1));
@@ -493,7 +654,11 @@ export default function boardView(el, [id], ctx) {
   }
   // A new frame after this one. `how`: follow (our players follow the arrows), react (their players react in this style), or neither (a blank copy).
   function addFrame(how = {}) {
-    const f = clone(fr()); f.id = uid(); f.name = SPB && ['Setup', 'Move', 'Finish'][b.frames.length] || 'Frame ' + (b.frames.length + 1); f.notes = '';
+    cv.origin = null;
+    setTool('select');
+    const f = clone(fr()); f.id = uid(); f.notes = '';
+    const atEnd = fi === b.frames.length - 1;
+    f.name = atEnd && SPB && ['Setup', 'Move', 'Finish'][b.frames.length] || (atEnd ? 'Frame ' + (fi + 2) : 'New moment');
     const out = {}; const moved = how.follow ? followArrows(f, cv.o.scale(), out) : '';
     let reacted = 0;
     if (how.react) reactFrame(f, team, how.react, 'sharp', pm).forEach(m => { const it = f.items.find(i => i.id === m.id); if (it && !(out.moved && out.moved.has(it.id))) { it.x = m.x; it.y = m.y; reacted++; } });
@@ -530,7 +695,8 @@ export default function boardView(el, [id], ctx) {
     delSketch: async () => { if (await confirmSheet('Delete this sketch?', '')) { S.del(b.id); location.hash = '#/sketch'; } },
     undo: () => { if (!undo.length || playing) return; redo.push(snap); restore(undo.pop()); },
     redo: () => { if (!redo.length || playing) return; undo.push(snap); restore(redo.pop()); },
-    addSheet,
+    addSheet, present,
+    advance: () => addFrame({follow:true}),
     nextFrame: () => nextFrameSheet(),
     play,
     fsOn: () => { fsOn = true; document.body.style.overflow = 'hidden'; document.body.classList.add('fsmode'); sizePitch(); cv.render(); },
@@ -561,7 +727,7 @@ export default function boardView(el, [id], ctx) {
       <button class="btn block" id="fmClrA">Clear arrows in this frame</button>
       <button class="btn block danger" id="fmDel" ${b.frames.length > 1 ? '' : 'disabled'}>${icon('trash')}Delete this frame</button>
       <button class="btn block" id="fmX">Close</button></div>`);
-    const done = i => { S.put(b); closeSheet(); commit(); selectFrame(i, true); };
+    const done = i => { S.put(b); closeSheet(); commit(); selectFrame(i); };
     s.querySelector('#fmDup').onclick = () => { const f = clone(fr()); f.id = uid(); f.name = (fr().name || 'Frame') + ' (copy)'; b.frames.splice(fi + 1, 0, f); done(fi + 1); };
     s.querySelector('#fmL').onclick = () => { const f = b.frames.splice(fi, 1)[0]; b.frames.splice(fi - 1, 0, f); done(fi - 1); };
     s.querySelector('#fmR').onclick = () => { const f = b.frames.splice(fi, 1)[0]; b.frames.splice(fi + 1, 0, f); done(fi + 1); };
@@ -602,9 +768,31 @@ export default function boardView(el, [id], ctx) {
     s.querySelector('#sX').onclick = closeSheet;
   }
 
+  function shortcuts(e) {
+    if (e.altKey || e.repeat || cv.drag || cv.drawing || document.querySelector('#scrim') ||
+        e.target.closest('input,textarea,select,[contenteditable]')) return;
+    const key = e.key.toLowerCase();
+    if (e.ctrlKey || e.metaKey) {
+      if (!['z','y'].includes(key) || playing) return;
+      el.querySelector(key === 'y' || e.shiftKey ? '#redoB' : '#undoB').click();
+    } else if (key === 'escape') {
+      if (playing) selectFrame(fi);
+      else { clearSel(); setTool('select'); }
+    } else if (key === 'arrowleft' && fi > 0) selectFrame(fi-1);
+    else if (key === 'arrowright' && fi < b.frames.length-1) selectFrame(fi+1);
+    else if (key === 'n' && !playing) addFrame({follow:true});
+    else if (key === ' ' && !e.target.closest('button,a')) play();
+    else return;
+    e.preventDefault();
+  }
+  document.addEventListener('keydown', shortcuts);
   const onResize = debounce(() => { if (svg.isConnected && orient === 'auto') { sizePitch(); cv.render(); } }, 150);
   window.addEventListener('resize', onResize);
   document.body.classList.add('editing');
   sizePitch(); cv.render(); renderFrames(); frameFields(); renderInsp();
-  return () => { save.flush(); window.removeEventListener('resize', onResize); document.body.classList.remove('editing'); if (fsOn) { document.body.style.overflow = ''; document.body.classList.remove('fsmode'); } };
+  return () => {
+    clearTimeout(timer); cancelAnimationFrame(animation);
+    document.removeEventListener('keydown', shortcuts);
+    document.removeEventListener('pointerdown', outside, true);
+    save.flush(); window.removeEventListener('resize', onResize); document.body.classList.remove('editing'); if (fsOn) { document.body.style.overflow = ''; document.body.classList.remove('fsmode'); } };
 }

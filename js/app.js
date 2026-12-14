@@ -3,6 +3,7 @@ import * as S from './store.js';
 import * as cloud from './cloud.js';
 import { $, esc, icon, sheet, closeSheet, toast, autosize, avatar, teamBadge, teamHeaderBg, headerTop } from './util.js';
 
+import { renderRail, findButton, find } from './workspace.js';
 import home, { openStartHere } from './views/home.js';
 import { teamHome, training, matches, analysis, sketch } from './views/hubs.js';
 import model, { principleView } from './views/model.js';
@@ -60,9 +61,11 @@ const here = () => current.name + (current.params[0] ? '/' + current.params[0] :
 
 function parse() {
   const h = location.hash.replace(/^#\/?/, '');
-  const [name, ...params] = h.split('/').map(decodeURIComponent);
-  if (OLD[name]) { const to = OLD[name](params); history.replaceState(null, '', to); return parse(); }
-  return { name: ROUTES[name] ? name : 'home', params };
+  let name, params;
+  try { [name, ...params] = h.split('/').map(decodeURIComponent); }
+  catch { return {name:'home',params:[]}; }
+  if (Object.hasOwn(OLD,name)) { const to = OLD[name](params); history.replaceState(null, '', to); return parse(); }
+  return { name: Object.hasOwn(ROUTES,name) ? name : 'home', params };
 }
 
 export const ctx = {
@@ -96,7 +99,9 @@ function route(keepScroll) {
   catch (e) { console.error(e); el.innerHTML = `<div class="card"><div class="h2">Something went wrong</div><p class="muted">${esc(e.message)}</p><a class="btn" href="#/home">Go home</a></div>`; }
   const T0 = S.team(); document.body.classList.toggle('viewonly', !!T0 && S.roleIn(T0.id) === 'viewer');
   cloud.setPresence(T0 ? T0.id : null, here());
-  renderNav(R.nav); renderTop(); requestAnimationFrame(() => autosize(el));
+  document.body.dataset.page=r.name;
+  document.title=(top.title || 'Home') + ' | Coaching Room';
+  renderNav(R.nav); renderTop(); renderRail(r); requestAnimationFrame(() => autosize(el));
   if (keepScroll && same) window.scrollTo(0, y); else window.scrollTo(0, 0);
   requestAnimationFrame(() => { el.style.minHeight = ''; });
 }
@@ -129,7 +134,7 @@ function renderTop() {
   const guide = top.home ? `<button type="button" class="btn guide-btn" data-act="guide" id="guideBtn" aria-label="Start here guide"><span class="gfull">Start here guide</span><span class="gshort">Start here</span></button>` : '';
   const help = helpFor(current.name, current.params) ? `<button type="button" class="btn icon" data-act="help" aria-label="How to use this screen" title="How to use this screen" style="font-weight:700;font-size:17px">?</button>` : '';
   const boardBtn = canCreate((t || {}).id) ? `<button type="button" class="btn pri topplus" id="topPlus" aria-label="New sketch">${icon('plus', 'style="width:18px;height:18px"')}<span>Board</span></button>` : '';
-  const right = `<div class="row nowrap" style="gap:6px">${boardBtn}${top.actions || ''}${guide}${help}<a href="#/cloud" class="btn icon" aria-label="Sync: ${esc(syncLabel())}" title="${esc(syncLabel())}" style="border:0;width:36px;background:transparent!important">${syncDot()}</a><button type="button" class="btn icon" id="meBtn" data-act="me" aria-label="Your profile, pathway and settings" style="font-weight:600;font-size:14px;${c.photo ? 'padding:0;overflow:hidden' : ''}">${avatar(c.photo, 40, esc(c.initials || ((c.name || '').trim()[0] || '').toUpperCase() || '·'))}</button></div>`;
+  const right = `<div class="row nowrap" style="gap:6px">${t ? findButton : ''}${boardBtn}${top.actions || ''}${guide}${help}<a href="#/cloud" class="btn icon" aria-label="Sync: ${esc(syncLabel())}" title="${esc(syncLabel())}" style="border:0;width:36px;background:transparent!important">${syncDot()}</a><button type="button" class="btn icon" id="meBtn" data-act="me" aria-label="Your profile, pathway and settings" style="font-weight:600;font-size:14px;${c.photo ? 'padding:0;overflow:hidden' : ''}">${avatar(c.photo, 40, esc(c.initials || ((c.name || '').trim()[0] || '').toUpperCase() || '·'))}</button></div>`;
   // One header on every screen: club badge and page title on the left, the tabs fixed in the
   // middle, your buttons on the right. Only screens deeper than a tab show a way back.
   tb.classList.add('band', 'hdr'); tb.classList.toggle('compact', !!top.compact);
@@ -150,6 +155,8 @@ function renderTop() {
       <div class="hright">${chips}${right}</div>
     </div>${sub ? `<div class="hmore">${sub}</div>` : ''}${top.bug ? `<div class="hbug">${top.bug}</div>` : ''}`;
   tb.querySelectorAll('[data-act="team"]').forEach(x => x.onclick = teamSwitcher);
+  const lookup = tb.querySelector('.find');
+  if (lookup) lookup.onclick = () => find(S.team());
   const tp = tb.querySelector('#topPlus'); if (tp) tp.onclick = () => newSketch(S.team().id);
   const gb = tb.querySelector('[data-act="guide"]'); if (gb) gb.onclick = openStartHere;
   const sb = tb.querySelector('#bandSub'); if (sb && top.onSub) sb.onclick = top.onSub;
@@ -182,11 +189,13 @@ function profileMenu() {
       <a class="item" href="#/more"><span class="badge-num" style="background:var(--surface2);color:var(--text2)">${icon('cog', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">Profile and settings</span><span class="s">Your photo, name, teams, backups</span></span></a>
       <a class="item" href="#/cloud"><span class="badge-num" style="background:var(--surface2);color:var(--text2)">${icon('cloud', 'style="width:20px;height:20px"')}</span><span class="grow"><span class="t" style="display:block">Cloud sync</span><span class="s">${esc(syncLabel())}</span></span></a>
     </div>
+    <button class="btn" id="startGuide">Start here guide</button>
     <div class="ghead" style="padding-top:2px">My links</div>
     <div class="gl" id="meLinks">${S.coachLinks().map(l => `<a class="gr" href="${esc(l.url)}" target="_blank" rel="noopener">${icon('link', 'style="width:18px;height:18px;flex:none"')}<span class="lbl">${esc(l.label || l.url)}<small>Opens in a new tab</small></span><span class="chev">›</span></a>`).join('')}
       <a class="gr add" href="#/more">Add or change links</a>
     </div></div>`);
   el.querySelectorAll('a').forEach(a => a.addEventListener('click', () => closeSheet()));
+  el.querySelector('#startGuide').onclick=openStartHere;
 }
 
 export function teamSwitcher() {
@@ -200,6 +209,12 @@ export function teamSwitcher() {
 }
 
 /* ---------- Refresh after remote changes, without wiping what Joe is typing ---------- */
+document.addEventListener('pointercancel', () => { pointerDown=false; if (pendingRefresh) safeRefresh(); });
+document.addEventListener('keydown', e => {
+  if (started && (e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k' && S.team()) {
+    e.preventDefault(); find(S.team());
+  }
+});
 function safeRefresh() {
   const a = document.activeElement;
   const typing = a && $('#view').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
@@ -216,7 +231,7 @@ document.addEventListener('focusout', () => { if (pendingRefresh) setTimeout(saf
 let started = false;
 function hideApp(on) {
   ['app', 'bottomnav', 'chalDock'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = on ? 'none' : ''; });
-  if (on) { closeSheet(); const v = $('#view'); if (v) v.innerHTML = ''; }
+  if (on) { if (cleanup) { cleanup(); cleanup = null; } closeSheet(); const v = $('#view'); if (v) v.innerHTML = ''; }
 }
 function gate(mode = 'signin', note = '') {
   window.__crStarted = true;
@@ -296,11 +311,32 @@ function start() {
 /* ---------- Boot ---------- */
 async function boot() {
   const recovering = /type=recovery/.test(location.hash);   // opened from a password-reset email
-  S.load({ example: !cloud.configured() || cloud.exampleData() }); S.coach();
+  try { S.load({ example: !cloud.configured() || cloud.exampleData() }); }
+  catch {
+    window.__crStarted=true;
+    const view=$('#view');
+    view.innerHTML=`<section class="card stack"><h1>Local data could not be opened</h1><p>Saving has stopped to protect this copy. Keep the original data before clearing any browser storage.</p><button class="btn" id="recover">Download original data</button><button class="btn pri" id="retry">Retry</button></section>`;
+    $('#retry').onclick=()=>location.reload();
+    $('#recover').onclick=()=>{
+      try {
+        const raw=S.rawLocal(); if(raw==null) throw Error();
+        const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+        a.download='coaching-room-recovery.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      } catch { toast('Browser storage is unavailable. Check the browser settings.'); }
+    };
+    return;
+  }
+  S.coach();
   window.addEventListener('hashchange', () => { closeSheet(); route(); });
   S.onChange(src => {
     if (src === 'remote') safeRefresh();
-    if (src === 'savefail') toast('This device is out of storage space. Export a backup from More.', 5000);
+    if (src==='savefail' && !$('#saveAlert')) {
+      const alert=document.createElement('div'); alert.id='saveAlert'; alert.setAttribute('role','alert');
+      alert.innerHTML='<span>Changes are not saved on this device.</span><a href="#/cloud">Back up</a><button>Retry</button>';
+      alert.querySelector('button').onclick=()=>S.flush();
+      document.body.append(alert);
+    }
+    if (src==='saved') $('#saveAlert')?.remove();
     if (src === 'readonly') toast('You can see this team but not change it. Ask its owner or an admin for coach access.', 5000);
     if (src === 'members') { const T1 = S.team(); document.body.classList.toggle('viewonly', !!T1 && S.roleIn(T1.id) === 'viewer'); if (['staff', 'teamhome', 'home'].includes(current.name)) safeRefresh(); else renderTop(); }
     if (src === 'conflict') toast('A newer change to the same thing came from another device or another coach, so that version is kept. What you wrote is saved under your profile picture > Cloud sync.', 7000);

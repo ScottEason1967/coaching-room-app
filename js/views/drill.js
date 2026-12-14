@@ -56,7 +56,7 @@ export default function drillView(el, [id, fromSession], ctx) {
     <div class="toolrail" role="toolbar" aria-label="Kit">${['select', ...KIT, 'arrow:pass', 'arrow:run', 'arrow:dribble', 'arrow:press'].map(k => `<button class="tool" data-tool="${k}">${kitIcon(k)}<span>${k === 'select' ? 'Move' : k.startsWith('arrow:') ? ARROWS[k.slice(6)].lab : EQUIP[k].lab}</span></button>`).join('')}</div>
     <div class="row" style="gap:5px"><span class="tiny muted">Colour</span>${CONE_COLOURS.map(c => `<button class="chip ${c === colour ? 'on' : ''}" data-col="${c}" aria-label="Colour" style="width:34px;min-height:34px;padding:0;justify-content:center"><span style="width:16px;height:16px;border-radius:50%;background:${c};border:1px solid rgba(0,0,0,.4)"></span></button>`).join('')}</div>
     <div class="pitchwrap" style="display:flex;justify-content:center;background:transparent"><svg class="pitch" id="dc" role="img" aria-label="Drill diagram"></svg></div>
-    <div class="row" style="gap:8px"><button class="btn sm" data-act="undo" id="undoB" disabled>Undo</button><button class="btn sm" data-act="clearArrows">Clear arrows</button><button class="btn sm" data-act="zoom" id="zoomB">Zoom</button><span id="panB" class="row" style="gap:4px;display:none"><button class="btn icon sm" data-act="pan" data-arg="-1,0" aria-label="Left">◀</button><button class="btn icon sm" data-act="pan" data-arg="0,-1" aria-label="Up">▲</button><button class="btn icon sm" data-act="pan" data-arg="0,1" aria-label="Down">▼</button><button class="btn icon sm" data-act="pan" data-arg="1,0" aria-label="Right">▶</button></span><div class="grow"></div><button class="btn sm" data-act="png">${icon('image')}Image</button><button class="btn sm" data-act="print">${icon('print')}Print</button></div>
+    <div class="row" style="gap:8px"><button class="btn sm" data-act="undo" id="undoB" disabled>Undo</button><button class="btn sm" data-act="redo" id="redoB" disabled>Redo</button><button class="btn sm" data-act="clearArrows">Clear arrows</button><button class="btn sm" data-act="zoom" id="zoomB">Zoom</button><span id="panB" class="row" style="gap:4px;display:none"><button class="btn icon sm" data-act="pan" data-arg="-1,0" aria-label="Left">◀</button><button class="btn icon sm" data-act="pan" data-arg="0,-1" aria-label="Up">▲</button><button class="btn icon sm" data-act="pan" data-arg="0,1" aria-label="Down">▼</button><button class="btn icon sm" data-act="pan" data-arg="1,0" aria-label="Right">▶</button></span><div class="grow"></div><button class="btn sm" data-act="png">${icon('image')}Image</button><button class="btn sm" data-act="print">${icon('print')}Print</button></div>
     <div class="card stack tight" id="insp"></div>
 
     <div class="card stack">
@@ -92,7 +92,7 @@ export default function drillView(el, [id, fromSession], ctx) {
   const chal = () => d.sketch ? null : paintChal(el, drillChallenges(d, T), 'Drill check', '', { rec: d, save: () => S.put(d), repaint: () => chal() });
   bindFields(el, d, (p) => { save(); chal(); if (p === 'name') ctx.setTop({ back, title: d.name || 'Drill', sub: d.type }); });
 
-  const svg = el.querySelector('#dc'); const undo = []; let snap = JSON.stringify({ items: d.items, arrows: d.arrows });
+  const svg = el.querySelector('#dc'); const undo = [], redo = []; let snap = JSON.stringify({ items: d.items, arrows: d.arrows });
   const size = () => { svg.style.aspectRatio = `${d.w + 4}/${d.h + 4}`; svg.style.width = `min(100%, calc((100dvh - ${matchMedia('(max-width:899px)').matches ? 430 : 220}px) * ${(d.w + 4) / (d.h + 4)}))`; };
   const cv = new Canvas(svg, {
     model: () => d, size: () => [d.w, d.h], bg: () => areaBg(d.w, d.h, d.preset, d.sport), scale: () => drillScale(d.w, d.h),
@@ -106,17 +106,27 @@ export default function drillView(el, [id, fromSession], ctx) {
       if (['att', 'def', 'neu', 'gk'].includes(kind)) it.label = '';
       return it;
     },
-    changed: () => { undo.push(snap); if (undo.length > 40) undo.shift(); snap = JSON.stringify({ items: d.items, arrows: d.arrows }); el.querySelector('#undoB').disabled = false; save(); chal(); },
+    arrowStart: pt => pt,
+    changed: () => { redo.length=0; el.querySelector('#redoB').disabled=true; undo.push(snap); if (undo.length > 40) undo.shift(); snap = JSON.stringify({ items: d.items, arrows: d.arrows }); el.querySelector('#undoB').disabled = false; save(); chal(); },
     onSelect: () => insp()
   });
-  const setTool = k => { cv.mode = KIT.includes(k) ? 'add:' + k : k; el.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('on', x.dataset.tool === k)); };
+  const setTool = k => { if(cv.origin){cv.origin=null;cv.render();} cv.mode = KIT.includes(k) ? 'add:' + k : k; el.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('on', x.dataset.tool === k)); };
   el.querySelectorAll('[data-tool]').forEach(x => x.onclick = () => setTool(x.dataset.tool));
   el.querySelectorAll('[data-col]').forEach(x => x.onclick = () => { colour = x.dataset.col; S.setMeta('coneColour', colour); el.querySelectorAll('[data-col]').forEach(y => y.classList.toggle('on', y === x)); const it = cv.selected(); if (it && (it.kind === 'disc' || it.kind === 'cone')) { it.color = colour; cv.o.changed(); cv.render(); } });
   setTool('select');
 
+  function restore(from,to) {
+    if(!from.length) return;
+    to.push(snap); snap=from.pop();
+    const previous=JSON.parse(snap);
+    d.items=previous.items; d.arrows=previous.arrows;
+    cv.sel=null; cv.origin=null; save(); cv.render(); insp(); chal();
+    el.querySelector('#undoB').disabled=!undo.length;
+    el.querySelector('#redoB').disabled=!redo.length;
+  }
   function insp() {
     const b = el.querySelector('#insp'); const it = cv.selected();
-    if (!it) { b.innerHTML = `<div class="small muted">Pick kit from the bar and tap the area to place it. Choose Move to drag things around. Pick an arrow and drag to draw. Tap anything to edit it.</div>`; return; }
+    if (!it) { b.innerHTML = `<div class="small muted">Pick kit from the bar and tap the area to place it. Choose Move to drag things around. Pick an arrow, then tap the start and end or drag to draw. Tap anything to edit it.</div>`; return; }
     if (cv.selT === 'a') {
       b.innerHTML = `<div class="h3">Arrow</div><div class="seg">${Object.entries(ARROWS).map(([k, a]) => `<button data-st="${k}" class="${it.style === k ? 'on' : ''}">${a.lab}</button>`).join('')}</div><button class="btn sm danger" data-x="rm">${icon('trash')}Remove</button>`;
       b.querySelectorAll('[data-st]').forEach(x => x.onclick = () => { it.style = x.dataset.st; cv.o.changed(); cv.render(); insp(); });
@@ -157,7 +167,8 @@ export default function drillView(el, [id, fromSession], ctx) {
     iv: k => { d.interventions = d.interventions.includes(k) ? d.interventions.filter(x => x !== k) : d.interventions.concat(k); S.put(d); ctx.refresh(); },
     zoom: () => { cv.setZoom(!cv.zoom); el.querySelector('#zoomB').classList.toggle('on', cv.zoom); el.querySelector('#panB').style.display = cv.zoom ? 'inline-flex' : 'none'; },
     pan: a => { const [x, y] = a.split(',').map(Number); cv.pan(x * .4, y * .4); },
-    undo: () => { if (!undo.length) return; const p = JSON.parse(undo.pop()); d.items = p.items; d.arrows = p.arrows; snap = JSON.stringify(p); cv.sel = null; save(); cv.render(); insp(); chal(); el.querySelector('#undoB').disabled = !undo.length; },
+    undo: () => restore(undo,redo),
+    redo: () => restore(redo,undo),
     clearArrows: () => { if (!d.arrows.length) return; d.arrows = []; cv.o.changed(); cv.render(); },
     png: async () => { if (cv.zoom) { cv.setZoom(false); el.querySelector('#zoomB').classList.remove('on'); el.querySelector('#panB').style.display = 'none'; } try { await shareFile(await svgToPng(svg, 1400, surfaceBg(d.sport)), (d.name || 'drill').replace(/[^\w\- ]+/g, '') + '.png', d.name); } catch (e) { toast('Could not make the image on this device'); } },
     print: () => { save.flush(); printDrill(d, T); },

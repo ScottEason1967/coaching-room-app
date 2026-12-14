@@ -10,10 +10,11 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/workspace.css">
 <style>
   .vp{max-width:760px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(40px + env(safe-area-inset-bottom,0px));position:relative;z-index:1}
   .pinbox{display:flex;gap:10px;justify-content:center}
-  .pinbox input{width:58px;height:68px;text-align:center;font-family:var(--display);font-size:34px;font-weight:700;border-radius:14px;padding:0}
+  .pinbox input{width:min(58px,18vw);min-width:0;height:64px;text-align:center;font-family:var(--display);font-size:34px;font-weight:700;border-radius:14px;padding:0}
   .job{background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:var(--r);padding:16px}
   @media print{
     body{background:#fff!important;color:#111!important}
